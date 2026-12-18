@@ -49,3 +49,12 @@ test("only the API imports the generated Prisma client", () => {
   expect(forbiddenImports("apps/web/app/page.tsx", 'import "../../api/generated/prisma/client";'))
     .toEqual(["../../api/generated/prisma/client"]);
 });
+
+test("web uses Eden with type-only API imports", () => {
+  expect(forbiddenImports("apps/web/realtime/client.ts", `
+    import { treaty } from "@elysiajs/eden";
+    import type { app } from "@games/api";
+    import { app } from "@games/api";
+    export * from "@games/api";
+  `)).toEqual(["@games/api", "@games/api"]);
+});

@@ -1,6 +1,7 @@
 {
   "name": "@games/api",
   "private": true,
+  "exports": { ".": { "types": "./src/index.ts" } },
   "type": "module",
   "scripts": {
     "generate": "prisma generate",

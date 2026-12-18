@@ -1,3 +1,5 @@
+import { Delivery } from "./snapshots";
+export type { RoomSnapshot } from "./snapshots";
 import { cron } from "@elysiajs/cron";
 import { Elysia, t } from "elysia";
 import { cleanupRooms, hash, db, Denied, newSession } from "./store";
@@ -21,6 +23,7 @@ const errors: Record<number, string> = {
 };
 
 export function createApp(client: typeof db, origin: string | undefined, password?: string, presence = new Presence()) {
+  const delivery = new Delivery(client);
   const attempts = new Map<string, number>();
   let reset = 0;
   function limit(key: string, maximum: number) {
@@ -60,19 +63,19 @@ export function createApp(client: typeof db, origin: string | undefined, passwor
     .post("/api/v1/rooms", ({ body, cookie }) =>
       execute(client, null, tokenOf(cookie["__Host-session"].value), body, presence, password), { body })
     .post("/api/v1/rooms/:code/actions", ({ params, body, cookie }) =>
-      execute(client, params.code, tokenOf(cookie["__Host-session"].value), body, presence), { body })
+      execute(client, params.code, tokenOf(cookie["__Host-session"].value), body, presence, undefined, code => delivery.publish(code)), { body })
     .ws("/api/v1/rooms/:code/presence", {
       async open(ws) {
         try {
           const { cookie, params, request } = ws.data;
           if (!origin || request.headers.get("origin") !== origin) throw new Denied();
-          await presence.connect(client, params.code, tokenOf(cookie["__Host-session"].value), ws.raw);
-          ws.send({ ok: true });
-        } catch {
-          ws.close(1008);
+          const binding = await presence.connect(client, params.code, tokenOf(cookie["__Host-session"].value), ws.raw);
+          if (ws.raw.readyState === 1) delivery.subscribe(ws.raw, params.code, binding.roomId, binding.sessionId);
+        } catch (error) {
+          ws.close(error instanceof Denied ? 1008 : 1011);
         }
       },
-      close(ws) { presence.disconnect(ws.raw); },
+      close(ws) { delivery.remove(ws.raw); presence.disconnect(ws.raw); },
       message(ws) { ws.close(1008); },
     });
 }

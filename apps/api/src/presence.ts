@@ -26,12 +26,13 @@ export class Presence {
 
   async connect(client: typeof db, code: string, token: string, socket: { readyState: number }) {
     try {
-      await client.$transaction(async tx => {
+      return await client.$transaction(async tx => {
         const session = await authenticate(tx, token);
         const room = await lockRoom(tx, code);
         await access(tx, room, session.id);
         if (socket.readyState !== 1) throw new Denied();
         this.connections.set(socket, room.id + ":" + session.id);
+        return { roomId: room.id, sessionId: session.id };
       });
     } catch (error) {
       this.disconnect(socket);

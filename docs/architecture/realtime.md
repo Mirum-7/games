@@ -35,3 +35,9 @@ For operations without a room yet, such as creation, deduplicate against the ini
 - If an acknowledgment outpaces delivery, fetch an authorized HTTP snapshot. Recheck the latest revision on resume and during connection health checks so missed notifications heal without extending room lifetime. Skip missed animations and summaries.
 
 Render elapsed time from a server timestamp. A countdown uses a server deadline. Only the server may advance a phase. Connectivity indicators are transient and cannot authorize commands.
+
+## Room delivery in M2
+
+Subscribe at `/api/v1/rooms/{code}/presence`. The first `state.snapshot` establishes the view. A committed change triggers a fresh projection. The server also rechecks access and sends a snapshot every 15 seconds or rechecks earlier at expiry. A host transfer can produce an optional `host.changed` event after the snapshot. An HTTP `room.snapshot` action with an empty payload returns the same projection without advancing activity or revision.
+
+The web client treats `viewerId` as an opaque context key. A change resets local controls and pending intents. A command-level 403 clears the old view and prompts a new subscription because a single action can be forbidden while membership remains valid. A subscription denial (1008) or denied snapshot clears the view and stops retries. The room component is available for the lobby to mount in GAM-015.

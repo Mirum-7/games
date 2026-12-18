@@ -1,13 +1,15 @@
+import { snapshot } from "./snapshots";
 import { pair, type Command } from "./pairing";
 import { access, authenticate, db, Denied, lockRoom, sign } from "./store";
 import { checkPassword, control, createRoom, join } from "./rooms";
 import type { Presence } from "./presence";
 
 export function execute(client: typeof db, code: string | null, secret: string, command: Command,
-  presence: Presence, password?: string) {
+  presence: Presence, password?: string, publish?: (code: string) => void) {
   const { action, commandId, payload } = command;
   const creating = code === null;
   if (creating !== (action === "room.create")) throw new Denied(422);
+  let updated = false;
   return client.$transaction(async tx => {
     const session = await authenticate(tx, secret);
     if (creating) checkPassword(password, payload.password);
@@ -44,6 +46,7 @@ export function execute(client: typeof db, code: string | null, secret: string, 
       const actor = await access(tx, room, session.id);
       const { device } = actor;
       presence.seen(room.id, session.id);
+      if (action === "room.snapshot") return { ...ack, snapshot: await snapshot(tx, room, actor) };
       if (action === "room.info") {
         const players = await tx.roomMember.findMany({
           where: { roomId: room.id, seated: true }, select: { id: true, name: true, avatar: true },
@@ -58,12 +61,16 @@ export function execute(client: typeof db, code: string | null, secret: string, 
     }
     if (!receipt) {
       if (changed) {
+        updated = true;
         revision++;
         await tx.room.update({ where: { id: room.id }, data: { revision, lastActivityAt: new Date() } });
       }
       await tx.receipt.create({ data: { ...key, roomId: room.id, fingerprint, revision, requestId: result.requestId } });
     }
     return { ...ack, revision, ...result };
+  }).then(result => {
+    if (updated && code) publish?.(code);
+    return result;
   }).catch(error => {
     if (error.code === "P2002") throw new Denied(409);
     throw error;

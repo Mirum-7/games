@@ -1,7 +1,7 @@
 import { Presence } from "./presence";
 import { expect, test } from "bun:test";
 import { createApp } from "./index";
-import { cleanupRooms, db, roomLifetime } from "./store";
+import { cleanupRooms, db, hash, roomLifetime } from "./store";
 
 const origin = "https://games.test";
 
@@ -247,4 +247,59 @@ test("only changes extend room lifetime and cleanup preserves active rooms and s
   expect(await db.roomDevice.count({ where: { roomId: room.id } })).toBe(0);
   expect((await cleanupRooms(db)).count).toBe(0);
   await success(await host.create("PLAYER"));
+});
+
+test("live snapshots isolate viewers, expire sessions and recover the authorized revision", async () => {
+  const app = createApp(db, origin);
+  const host = await device(app);
+  const player = await device(app);
+  const display = await device(app);
+  const { code } = await success(await host.create("PLAYER"));
+  const { memberId } = await success(await player.join(code, "Guest"));
+  await success(await display.join(code, "Screen", "DISPLAY"));
+  app.listen({ hostname: "127.0.0.1", port: 0 });
+  const sockets: WebSocket[] = [];
+  function watch(device: typeof host) {
+    const Socket = WebSocket as unknown as new (url: string, options: Bun.WebSocketOptions) => WebSocket;
+    const socket = new Socket(`ws://127.0.0.1:${app.server!.port}/api/v1/rooms/${code}/presence`, {
+      headers: { origin, cookie: device.cookie },
+    });
+    sockets.push(socket);
+    const frames: unknown[] = [];
+    const closed = new Promise<number>(resolve => { socket.onclose = e => resolve(e.code); });
+    socket.onmessage = event => frames.push(JSON.parse(event.data));
+    async function waitFor(count: number) {
+      while (frames.length < count && socket.readyState < 2) await Bun.sleep(5);
+      expect(frames).toHaveLength(count);
+    }
+    return { frames, closed, waitFor };
+  }
+  try {
+    const owner = watch(host);
+    const guest = watch(player);
+    const screen = watch(display);
+    await Promise.all([owner, guest, screen].map(view => view.waitFor(1)));
+    expect(owner.frames[0]).toMatchObject({ actions: ["host.transfer", "room.leave"] });
+    expect(guest.frames[0]).toMatchObject({ memberId, mode: "PLAYER" });
+    expect(screen.frames[0]).toMatchObject({ actions: [], mode: "DISPLAY", memberId: null });
+    await db.session.update({
+      where: { tokenHash: hash(display.cookie.split("=")[1]) }, data: { expiresAt: new Date(0) },
+    });
+    const ack = await success(await host.act(code, "host.transfer", { hostEpoch: "0", target: memberId }));
+    expect(await screen.closed).toBe(1008);
+    expect(screen.frames).toHaveLength(1);
+    await guest.waitFor(3);
+    expect(guest.frames[1]).toMatchObject({ hostId: memberId, revision: ack.revision, actions: ["host.transfer", "room.leave"] });
+    expect(guest.frames[2]).toMatchObject({ type: "event", kind: "host.changed", revision: ack.revision });
+    const fresh = watch(player);
+    await fresh.waitFor(1);
+    const { snapshot } = await success(await player.act(code, "room.snapshot", {}));
+    expect(fresh.frames[0]).toMatchObject({ viewerId: snapshot.viewerId, revision: ack.revision });
+    await success(await host.act(code, "room.leave", { hostEpoch: "1" }));
+    expect(await owner.closed).toBe(1008);
+    expect((await host.act(code, "room.snapshot", {})).status).toBe(403);
+  } finally {
+    for (const socket of sockets) socket.close();
+    await app.stop(true);
+  }
 });

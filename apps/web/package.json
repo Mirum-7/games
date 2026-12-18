@@ -8,11 +8,14 @@
     "start": "next start"
   },
   "dependencies": {
+    "@elysiajs/eden": "1.4.9",
     "next": "16.5.3",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "zustand": "5.1.0"
   },
   "devDependencies": {
+    "@games/api": "workspace:*",
     "@tailwindcss/postcss": "4.3.5",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",

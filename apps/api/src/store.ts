@@ -43,6 +43,7 @@ export async function lockRoom(tx: Tx, code: string) {
 
 export async function access(tx: Tx, room: Room, sessionId: string) {
   await tx.$queryRaw`SELECT id FROM "Session" WHERE id = ${sessionId} FOR SHARE`;
+  await tx.$queryRaw`SELECT "sessionId" FROM "RoomDevice" WHERE "roomId" = ${room.id} AND "sessionId" = ${sessionId} FOR SHARE`;
   const device = await tx.roomDevice.findUnique({
     where: { roomId_sessionId: { roomId: room.id, sessionId } },
     include: { member: true, session: true },

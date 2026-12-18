@@ -35,12 +35,20 @@ function allowed(file: string, name: string, target: string) {
 
 export function forbiddenImports(file: string, source: string, options: ts.CompilerOptions = {}) {
   const imports = ts.preProcessFile(source, true, true).importedFiles;
-  return imports.map(({ fileName }) => fileName).filter((name) => {
+  return imports.filter(({ fileName: name, pos }) => {
+    if (file.startsWith("apps/web/")) {
+      if (name === "@elysiajs/eden") return false;
+      if (name === "@games/api") {
+        const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest);
+        return !tree.statements.some(statement => ts.isImportDeclaration(statement) &&
+          statement.importClause?.isTypeOnly && statement.moduleSpecifier.getStart(tree) === pos);
+      }
+    }
     const resolved = ts.resolveModuleName(name, resolve(file), options, ts.sys).resolvedModule;
     const path = resolved?.resolvedFileName ?? resolve(dirname(file), name);
     const target = relative(process.cwd(), path).replaceAll("\\", "/");
     return !allowed(file, name, target);
-  });
+  }).map(entry => entry.fileName);
 }
 
 if (import.meta.main) {

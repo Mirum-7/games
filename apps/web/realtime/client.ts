@@ -1,0 +1,165 @@
+import { treaty } from "@elysiajs/eden";
+import type { app, RoomSnapshot } from "@games/api";
+import { createStore } from "zustand/vanilla";
+
+type Command = { commandId: string; action: string; payload: Record<string, string> };
+type RoomEvent = { type: "event"; id: string; revision: number; kind: "host.changed"; hostId: string };
+type State = {
+  status: "offline" | "live" | "denied";
+  snapshot?: RoomSnapshot;
+  pending?: Command;
+  error?: string;
+  retry?: () => void;
+};
+
+async function post(code: string, command: Command) {
+  const api = treaty<typeof app>(location.origin, { parseDate: false });
+  const { status, data } = await api.api.v1.rooms({ code }).actions.post(command, {
+    fetch: { signal: AbortSignal.timeout(10000) },
+  });
+  return {
+    status,
+    revision: data && "revision" in data ? data.revision : undefined,
+    snapshot: data && "snapshot" in data ? data.snapshot : undefined,
+  };
+}
+
+type Transport = {
+  post(code: string, command: Command): Promise<{ status: number; revision?: number; snapshot?: RoomSnapshot }>;
+  open(code: string): WebSocket;
+};
+
+const transport: Transport = {
+  post,
+  open: (code: string) => new WebSocket(`/api/v1/rooms/${encodeURIComponent(code)}/presence`),
+};
+
+export function createRoomClient(code: string, onEvent?: (event: RoomEvent) => void, io = transport) {
+  const store = createStore<State>(() => ({ status: "offline" }));
+  const { getState, setState } = store;
+  let refreshId = 0;
+  let socket: WebSocket | undefined;
+  let timer: ReturnType<typeof setTimeout>;
+  let attempts = 0;
+  let stopped = true;
+
+  function disconnect(denied = false) {
+    if (getState().status === "denied") return;
+    clearTimeout(timer);
+    const previous = socket;
+    socket = undefined;
+    previous?.close();
+    if (denied) {
+      stopped = true;
+      setState({ status: "denied" }, true);
+    } else {
+      setState({ status: "offline" });
+      if (!stopped) timer = setTimeout(connect, Math.min(15000, 500 * 2 ** attempts++) * (0.5 + Math.random() / 2));
+    }
+  }
+
+  function accept(snapshot: RoomSnapshot) {
+    const current = getState().snapshot;
+    if (current && current.roomId === snapshot.roomId && current.revision > snapshot.revision) return;
+    attempts = 0;
+    const changed = current?.viewerId !== snapshot.viewerId || current?.roomId !== snapshot.roomId;
+    setState({ ...(changed ? {} : getState()), status: "live", snapshot }, true);
+    clearTimeout(timer);
+    // The server sends a fresh projection at least every 15 seconds.
+    timer = setTimeout(connect, 30000);
+  }
+
+  async function refresh() {
+    const current = socket;
+    if (!current || getState().status !== "live") return;
+    const viewer = getState().snapshot?.viewerId;
+    const request = ++refreshId;
+    const result = await io.post(code, { commandId: crypto.randomUUID(), action: "room.snapshot", payload: {} })
+      .catch(() => undefined);
+    if (request !== refreshId || viewer !== getState().snapshot?.viewerId) return;
+    if (current !== socket && getState().status === "live") return;
+    if (result && [401, 403, 410].includes(result.status)) return disconnect(true);
+    if (current !== socket) return;
+    if (result?.snapshot && result.snapshot.viewerId !== viewer) {
+      setState({ status: "offline" }, true);
+      connect();
+    } else if (result?.snapshot) accept(result.snapshot);
+    else disconnect();
+  }
+
+  function connect() {
+    if (stopped) return;
+    clearTimeout(timer);
+    const previous = socket;
+    socket = undefined;
+    previous?.close();
+    setState({ status: "offline" });
+    const current = socket = io.open(code);
+    timer = setTimeout(disconnect, 10000);
+    current.onclose = event => {
+      if (current === socket) disconnect(event.code === 1008);
+    };
+    current.onmessage = event => {
+      if (current !== socket) return;
+      const frame: RoomSnapshot | RoomEvent = JSON.parse(event.data);
+      if (frame.type === "state.snapshot") accept(frame);
+      if (frame.type === "event" && frame.revision === getState().snapshot?.revision) onEvent?.(frame);
+    };
+  }
+
+  async function submit(command: Command) {
+    const { snapshot, status, pending } = getState();
+    if (!snapshot || status !== "live" || pending || !snapshot.actions.includes(command.action)) return;
+    setState({ pending: command, error: undefined, retry: undefined });
+    const current = socket;
+    const result = await io.post(code, command).catch(() => undefined);
+    if (getState().pending !== command) return;
+    setState({ pending: undefined });
+    if (current !== socket && getState().status === "live") return;
+    if (result?.status === 403) {
+      // A forbidden action need not mean the viewer lost room access.
+      setState({ status: "offline" }, true);
+      connect();
+    } else if (result?.status === 401 || result?.status === 410) {
+      disconnect(true);
+    } else if (current !== socket || !result || result.status >= 429) {
+      setState({
+        error: "Не удалось подтвердить действие",
+        retry: () => {
+          if (getState().snapshot?.viewerId === snapshot.viewerId) void submit(command);
+        },
+      });
+      void refresh();
+    } else if (result.revision === undefined) {
+      setState({ error: "Действие отклонено" });
+      void refresh();
+    } else if (result.revision > getState().snapshot!.revision) {
+      void refresh();
+    }
+  }
+
+  function start(browser = window, page = document) {
+    stopped = false;
+    connect();
+    function resume() {
+      if (!page.hidden) connect();
+    }
+    const offline = () => disconnect();
+    browser.addEventListener("offline", offline);
+    browser.addEventListener("online", connect);
+    page.addEventListener("visibilitychange", resume);
+    return () => {
+      stopped = true;
+      disconnect();
+      browser.removeEventListener("offline", offline);
+      browser.removeEventListener("online", connect);
+      page.removeEventListener("visibilitychange", resume);
+    };
+  }
+
+  function send(viewerId: string, action: string, payload: Record<string, string>) {
+    if (getState().snapshot?.viewerId !== viewerId) return;
+    return submit({ action, payload: { ...payload }, commandId: crypto.randomUUID() });
+  }
+  return { store, start, send };
+}

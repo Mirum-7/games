@@ -1,0 +1,114 @@
+import { expect, test } from "bun:test";
+import type { RoomSnapshot } from "@games/api";
+import { createRoomClient } from "./client";
+
+const snapshot: RoomSnapshot = {
+  type: "state.snapshot", revision: 3, roomId: "room", viewerId: "first", memberId: "one",
+  mode: "PLAYER", players: [], hostId: "one", hostEpoch: "1", actions: ["room.leave"], serverTime: 1,
+};
+
+function setup(post: NonNullable<Parameters<typeof createRoomClient>[2]>["post"]) {
+  const browser = new EventTarget() as typeof window;
+  let socket: WebSocket;
+  const events: string[] = [];
+  const client = createRoomClient("ABC123", event => events.push(event.id), {
+    open: () => socket = { close() {} } as WebSocket,
+    post,
+  });
+  const stop = client.start(browser, new EventTarget() as Document);
+  function receive(data: object, target = socket) {
+    target.onmessage!(new MessageEvent("message", { data: JSON.stringify(data) }));
+  }
+  receive(snapshot);
+  return { ...client, stop, receive, state: client.store.getState, browser, events, socket: () => socket };
+}
+
+test("offline views are read-only until reauthorized and old sockets cannot restore data", async () => {
+  let calls = 0;
+  const c = setup(async () => { calls++; return { status: 200 }; });
+  try {
+    const old = c.socket();
+    c.browser.dispatchEvent(new Event("offline"));
+    expect(c.state().status).toBe("offline");
+    expect(c.state().snapshot).toEqual(snapshot);
+    c.browser.dispatchEvent(new Event("online"));
+    c.receive({ ...snapshot, revision: 2 });
+    await c.send("first", "room.leave", {});
+    expect(c.state().status).toBe("offline");
+    c.receive({ ...snapshot, viewerId: "second" });
+    c.receive({ ...snapshot, revision: 9 }, old);
+    expect(c.state().snapshot?.viewerId).toBe("second");
+    await c.send("first", "room.leave", {});
+    expect(calls).toBe(0);
+    c.socket().onclose!.call(c.socket(), { code: 1008 } as CloseEvent);
+    expect(c.state()).toEqual({ status: "denied" });
+  } finally { c.stop(); }
+});
+
+test("acknowledgments trigger recovery and a denial clears all data", async () => {
+  const c = setup(async (_, command) => command.action === "room.snapshot"
+    ? { status: 200, snapshot: { ...snapshot, revision: 4 } }
+    : { status: 200, revision: 4 });
+  try {
+    await c.send("first", "room.leave", {});
+    await Promise.resolve();
+    expect(c.state().snapshot?.revision).toBe(4);
+    c.receive({ type: "event", kind: "host.changed", id: "change", revision: 4 });
+    expect(c.events).toEqual(["change"]);
+  } finally { c.stop(); }
+  const denied = setup(async () => ({ status: 401 }));
+  try {
+    await denied.send("first", "room.leave", {});
+    expect(denied.state()).toEqual({ status: "denied" });
+  } finally { denied.stop(); }
+});
+
+test("retry preserves the original intent only in the same viewer context", async () => {
+  const ids: string[] = [];
+  const c = setup(async (_, command) => {
+    if (command.action === "room.snapshot") return { status: 200, snapshot };
+    ids.push(command.commandId);
+    throw new Error("Offline");
+  });
+  try {
+    await c.send("first", "room.leave", {});
+    const retry = c.state().retry!;
+    expect(ids).toHaveLength(1);
+    retry();
+    expect(ids).toEqual([ids[0], ids[0]]);
+    c.receive({ ...snapshot, viewerId: "second" });
+    retry();
+    expect(c.state().pending).toBeUndefined();
+    expect(c.state().retry).toBeUndefined();
+    expect(ids).toHaveLength(2);
+  } finally { c.stop(); }
+});
+
+test("a forbidden command drops cached data and rechecks membership even if the device went offline", async () => {
+  for (const offline of [false, true]) {
+    const c = setup(async () => ({ status: 403 }));
+    try {
+      const old = c.socket();
+      const request = c.send("first", "room.leave", {});
+      if (offline) c.browser.dispatchEvent(new Event("offline"));
+      await request;
+      expect(c.state()).toEqual({ status: "offline" });
+      expect(c.socket()).not.toBe(old);
+      c.receive(snapshot);
+      expect(c.state().status).toBe("live");
+    } finally { c.stop(); }
+  }
+});
+
+test("a snapshot denial clears the stale screen during reconnect", async () => {
+  const result = Promise.withResolvers<{ status: number }>();
+  const c = setup(async (_, command) => command.action === "room.snapshot"
+    ? result.promise : { status: 200, revision: 5 });
+  try {
+    await c.send("first", "room.leave", {});
+    c.browser.dispatchEvent(new Event("offline"));
+    result.resolve({ status: 403 });
+    await Bun.sleep(0);
+    expect(c.state()).toEqual({ status: "denied" });
+  } finally { c.stop(); }
+});
