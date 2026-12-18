@@ -121,6 +121,13 @@ export function createRoomClient(code: string, onEvent?: (event: RoomEvent) => v
     const current = socket;
     const result = await io.post(code, command).catch(() => undefined);
     if (getState().pending !== command) return;
+    // A settings change keeps Start available, but its old lobby ID is already invalid.
+    if (command.action === "room.configure" && current === socket && result?.revision !== undefined &&
+        result.revision > getState().snapshot!.revision) {
+      await refresh();
+      if (getState().pending === command) setState({ pending: undefined });
+      return;
+    }
     setState({ pending: undefined, isCurrent: undefined });
     if (current !== socket && getState().status === "live") return;
     if (result?.status === 403) {

@@ -55,4 +55,4 @@ Use the same room actions route and string-valued payload envelope. Take identif
 | match.leave | matchId |
 | match.finish | hostEpoch, matchId and roundId when the module supports host completion |
 
-A participant leaving the entire room also includes matchId in room.leave. Changing settings and completing or cancelling a match rotate lobbyId and clear readiness. A snapshot can retain the latest completed result during the next lobby. Only a LIVE match accepts actions. An expired deadline blocks further game transitions until the server processes it.
+A participant leaving the entire room also includes matchId in room.leave. Changing settings within the same game rotates lobbyId to reject stale starts and preserves readiness. Switching games and completing or cancelling a match rotate lobbyId and clear readiness. A snapshot can retain the latest completed result during the next lobby. Only a LIVE match accepts actions. An expired deadline blocks further game transitions until the server processes it.

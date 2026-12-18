@@ -1,5 +1,8 @@
 import { Presence } from "./presence";
 import { expect, test } from "bun:test";
+import { Registry } from "@games/sdk/server";
+import { fixture } from "@games/fixture/server";
+import { words } from "@games/words/server";
 import { createApp } from "./index";
 import { cleanupRooms, db, hash, roomLifetime } from "./store";
 
@@ -309,6 +312,40 @@ test("live snapshots isolate viewers, expire sessions and recover the authorized
     for (const socket of sockets) socket.close();
     await app.stop(true);
   }
+});
+
+test("switching games clears readiness while changing settings preserves it and invalidates stale starts", async () => {
+  const api = createApp(db, origin, undefined, new Presence(), new Registry([fixture, words]));
+  const host = await device(api);
+  const { code } = await success(await host.create("PLAYER"));
+  const guests = [await device(api), await device(api)];
+  await success(await guests[0].join(code, "Ada"));
+  await success(await guests[1].join(code, "Bo"));
+  const snapshot = async () => (await success(await host.act(code, "room.snapshot", {}))).snapshot;
+  const hostEpoch = "0";
+  async function configure(gameId: string, settings: object) {
+    await success(await host.act(code, "room.configure", {
+      lobbyId: (await snapshot()).lobbyId, hostEpoch, gameId, settings: JSON.stringify(settings),
+    }));
+    return snapshot();
+  }
+  const first = await configure("fixture", {});
+  await success(await host.act(code, "room.ready", { lobbyId: first.lobbyId, ready: "true" }));
+  const { lobbyId, ready } = await configure("words", { hiddenRecipients: false });
+  expect(ready).toEqual([]);
+  for (const phone of [host, ...guests]) {
+    await success(await phone.act(code, "room.ready", { lobbyId, ready: "true" }));
+  }
+  const updated = await configure("words", { hiddenRecipients: true });
+  expect(updated.ready).toHaveLength(3);
+  expect(updated.actions).toContain("match.start");
+  expect((await host.act(code, "match.start", { lobbyId, hostEpoch })).status).toBe(409);
+  await success(await host.act(code, "match.start", { lobbyId: updated.lobbyId, hostEpoch }));
+  const { match } = await snapshot();
+  expect(match.view.assignment).toBeDefined();
+  expect(match.view.assignment).not.toHaveProperty("recipient");
+  await success(await guests[0].act(code, "match.leave", { matchId: match.id }));
+  expect((await snapshot()).ready).toEqual([]);
 });
 
 test("Words rejects late input after a departure and keeps replacement words private", async () => {

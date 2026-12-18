@@ -119,11 +119,14 @@ export async function play(tx: Tx, room: Room, actor: RoomActor, { action, paylo
     if (match || payload.lobbyId !== room.lobbyId) throw new Denied(409);
     const { gameId } = payload;
     const settings = registry.get(gameId).settings(parse(payload.settings));
-    if (gameId === room.selectedGameId && isDeepStrictEqual(settings, room.settings)) return false;
+    const gameChanged = gameId !== room.selectedGameId;
+    if (!gameChanged && isDeepStrictEqual(settings, room.settings)) return false;
     await tx.room.update({ where: { id: roomId }, data: {
       selectedGameId: gameId, settings, lobbyId: crypto.randomUUID(),
     } });
-    await tx.roomMember.updateMany({ where: { roomId, ready: true }, data: { ready: false } });
+    if (gameChanged) {
+      await tx.roomMember.updateMany({ where: { roomId, ready: true }, data: { ready: false } });
+    }
     return true;
   }
   if (action === "room.ready" || action === "match.start") {

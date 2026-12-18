@@ -195,3 +195,27 @@ test("only a changed assignment invalidates a failed Words submission, even befo
     } finally { c.stop(); }
   }
 });
+
+test("settings stay pending until the acknowledged lobby is available for start", async () => {
+  const request = Promise.withResolvers<void>();
+  const response = Promise.withResolvers<{ status: number; snapshot: RoomSnapshot }>();
+  const c = setup(async (_, command) => {
+    if (command.action === "room.snapshot") {
+      request.resolve();
+      return response.promise;
+    }
+    return { status: 200, revision: 4 };
+  });
+  try {
+    c.receive({ ...snapshot, actions: ["room.configure", "match.start"] });
+    const save = c.send("first", "room.configure", {});
+    await request.promise;
+    expect(c.state().pending?.action).toBe("room.configure");
+    const updated = { ...snapshot, revision: 4, viewerId: "second", lobbyId: "new" };
+    c.receive(updated);
+    response.resolve({ status: 200, snapshot: updated });
+    await save;
+    expect(c.state().pending).toBeUndefined();
+    expect(c.state().snapshot?.lobbyId).toBe("new");
+  } finally { c.stop(); }
+});
