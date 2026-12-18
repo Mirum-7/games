@@ -7,3 +7,68 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+model Guest {
+  id          String       @id @default(uuid())
+  memberships RoomMember[]
+}
+
+model Room {
+  id             String       @id @default(uuid())
+  code           String       @unique @db.VarChar(6)
+  selectedGameId String?
+  settings       Json?        @db.JsonB
+  revision       Int          @default(0)
+  lastActivityAt DateTime     @default(now()) @db.Timestamptz(3)
+  members        RoomMember[]
+  matches        Match[]
+
+  @@index([lastActivityAt])
+}
+
+model RoomMember {
+  roomId     String
+  id         String        @default(uuid())
+  identityId String
+  room       Room          @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  identity   Guest         @relation(fields: [identityId], references: [id])
+  matches    MatchPlayer[]
+
+  @@id([roomId, id])
+  @@unique([roomId, identityId])
+}
+
+enum MatchStatus {
+  LIVE
+  FINISHED
+  CANCELLED
+}
+
+model Match {
+  id           String        @id @default(uuid())
+  roomId       String
+  gameId       String
+  status       MatchStatus   @default(LIVE)
+  settings     Json          @db.JsonB
+  state        Json          @db.JsonB
+  stateVersion Int
+  startedAt    DateTime      @default(now()) @db.Timestamptz(3)
+  endedAt      DateTime?     @db.Timestamptz(3)
+  room         Room          @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  players      MatchPlayer[]
+
+  // The migration also limits each room to one LIVE match.
+  @@unique([roomId, id])
+}
+
+model MatchPlayer {
+  roomId   String
+  matchId  String
+  memberId String
+  leftAt   DateTime?  @db.Timestamptz(3)
+  match    Match      @relation(fields: [roomId, matchId], references: [roomId, id], onDelete: Cascade)
+  // The SQL migration defers this FK so room deletion can cascade through both parents.
+  member   RoomMember @relation(fields: [roomId, memberId], references: [roomId, id], onDelete: NoAction)
+
+  @@id([matchId, memberId])
+}

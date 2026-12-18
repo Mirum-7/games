@@ -13,7 +13,9 @@ bun install --frozen-lockfile
 bun run check
 ```
 
-Installation sets up Lefthook in a Git checkout. Commits check staged whitespace and the Conventional Commit header. Run the full check before review or in CI. It runs `bun run lint`, `bun run typecheck`, `bun run test` and `bun run build` in order. The build generates the Prisma client and produces `apps/api/dist/index.js` and `apps/web/.next`. No database or credentials are needed for these checks. The PostgreSQL schema has no application models yet. See [.env.example](.env.example) for the connection variable.
+Installation sets up Lefthook in a Git checkout. Commits check staged whitespace and the Conventional Commit header. Run the full check before review or in CI. It runs `bun run lint`, `bun run typecheck`, `bun run test` and `bun run build` in order. The build generates the Prisma client and produces `apps/api/dist/index.js` and `apps/web/.next`. No database or credentials are needed for these checks. See [.env.example](.env.example) for the connection variable.
+
+With Docker running, use `bun run test:db` for the [isolated PostgreSQL migration and roster checks](docs/development/testing.md#room-storage).
 
 Run either service in its own terminal. Stop it with Ctrl+C.
 

@@ -9,6 +9,7 @@
     "lint": "eslint . --max-warnings 0 && bun scripts/boundaries.ts",
     "typecheck": "tsc --noEmit && bun run --filter '@games/*' typecheck",
     "test": "bun test",
+    "test:db": "bun run --filter @games/api test:db",
     "build": "bun run --filter '@games/*' build",
     "check": "bun run lint && bun run typecheck && bun run test && bun run build"
   },

@@ -28,3 +28,9 @@ Two races matter even when the screen looks unchanged. Have two phones scan one 
 ## Keep the suite useful
 
 Run fast checks locally and exercise integration and browser flows in CI. Skip assertions about library validators, trivial wrappers, mock call counts and CSS class names. Test custom validation when it protects a product rule. Use coverage reports to find risky gaps without imposing a percentage target.
+
+## Room storage
+
+Run `bun run test:db` from the repository root with Docker running. This separate integration check starts a disposable PostgreSQL 17 container on a random loopback port, applies the migrations, compares the database with the Prisma schema and runs the roster scenarios. It ignores any existing `DATABASE_URL` and removes the container on exit.
+
+The roster test stores different games and participants in one room, checks each match's settings and versioned state, and exercises the cross-room foreign keys and single-live-match index. It also deletes a populated room and verifies that guest identities and the other room survive. Keep the deferred membership constraint and partial unique index in SQL when changing the schema.
