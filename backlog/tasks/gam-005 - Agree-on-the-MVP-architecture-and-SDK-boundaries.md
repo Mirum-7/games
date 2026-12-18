@@ -1,10 +1,10 @@
 ---
 id: GAM-005
 title: Agree on the MVP architecture and SDK boundaries
-status: Backlog
+status: Review
 assignee: []
 created_date: '2026-12-18T12:56:28Z'
-updated_date: '2026-12-18T13:44:03Z'
+updated_date: '2026-12-18T13:56:12Z'
 labels:
   - platform
 milestone: m-0
@@ -32,4 +32,6 @@ Consolidate agreed decisions and open questions into a specification.
 
 <!-- SECTION:NOTES:BEGIN -->
 The first release includes the platform and Words. Use a test fixture to verify second-module registration without developing another game. Support both in-person play and remote groups using an external voice call. Use Docker behind the existing Nginx Proxy Manager. Host administration is out of scope. An optional deployment-wide password protects room creation only. Guests can still join by invitation or code.
+
+Design ready for user review at docs/superpowers/specs/2026-12-18-mvp-design.md. Independent builder and security checks found no remaining major blockers after clarifying pairing approval, stale assignments and transaction ownership. The M0 simplicity review recommends a single test fixture and timestamp-based elapsed time in Words. No new infrastructure needed. Capacity and finale replay remain proposals. Implementation requires explicit approval.
 <!-- SECTION:NOTES:END -->
