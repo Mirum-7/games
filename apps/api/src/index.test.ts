@@ -7,3 +7,10 @@ test("health is available under the proxy API prefix only", async () => {
   expect(await response.json()).toEqual({ status: "ok" });
   expect((await app.handle(new Request("http://localhost/health"))).status).toBe(404);
 });
+
+test("session creation requires the configured origin", async () => {
+  const request = new Request("https://games.test/api/v1/sessions", { method: "POST" });
+  const result = await app.handle(request);
+  expect(result.status).toBe(403);
+  expect(result.headers.has("set-cookie")).toBeFalse();
+});

@@ -57,3 +57,13 @@ Live sockets and connectivity are transient. Keep room history only for the life
 Set last activity on creation. Update it in the same transaction as a successful user change such as joining, pairing, configuring, transferring control or acting in a match. Reads, reconnects, heartbeats, timers, rejected commands, duplicates and no-ops do not count.
 
 At 24 hours of inactivity, deny access even to an abandoned active match. Check access on reads, commands and subscriptions. Expire live subscriptions too. Run cleanup hourly through Elysia Cron, rechecking inactivity under lock before deleting room-owned data. A delayed or repeated run must be safe. Global guest identities and sessions may belong to other rooms.
+
+## Device pairing API
+
+Send same-origin JSON POST requests under `/api/v1`. Initialize a device with `sessions` and retain the secure HTTP-only cookie. Calling it again preserves an active session. Sessions expire after 30 days. Run Prisma migrations before serving requests.
+
+Use `rooms/{code}/actions` with a fresh UUID `commandId`, an `action` and a string-valued `payload` object. Reuse the ID only for retries of the same intent.
+
+1. The host display sends `pairing.start` with an empty payload. Keep the returned `requestId` and share the private `token` only with the intended phone. A new request replaces the old one. Each expires after two minutes.
+2. A phone without a room binding sends `pairing.scan` with the token and shows the returned six-digit `matchCode`.
+3. The initiating display reads `pairing.status` with the request ID. Once the codes match, the host explicitly approves with `pairing.confirm` containing both `requestId` and `matchCode`. The phone keeps its own session. Confirmation links that session to the host without allocating another seat.

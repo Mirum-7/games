@@ -21,6 +21,8 @@ function allowed(file: string, name: string, target: string) {
   if (game && name.startsWith("@games/") && !sdk.test(name)) return false;
   if (workspace !== "apps/api" && /^(prisma|@prisma)(\/|$)/.test(name)) return false;
   if (game && backend.test(name)) return false;
+  // Prisma's server entry is named client.ts.
+  if (workspace === "apps/api" && /^apps\/api\/generated\/prisma\/client(\.ts)?$/.test(target)) return true;
   if (test) return true;
 
   const serverOnly = workspace === "apps/api" || (workspace !== "apps/web" && server.test(file));

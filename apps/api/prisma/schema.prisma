@@ -11,6 +11,7 @@ datasource db {
 model Guest {
   id          String       @id @default(uuid())
   memberships RoomMember[]
+  sessions    Session[]
 }
 
 model Room {
@@ -20,6 +21,11 @@ model Room {
   settings       Json?        @db.JsonB
   revision       Int          @default(0)
   lastActivityAt DateTime     @default(now()) @db.Timestamptz(3)
+  hostId         String?
+  hostEpoch      Int          @default(0)
+  devices        RoomDevice[]
+  pairing        Pairing?
+  receipts       Receipt[]
   members        RoomMember[]
   matches        Match[]
 
@@ -32,6 +38,8 @@ model RoomMember {
   identityId String
   room       Room          @relation(fields: [roomId], references: [id], onDelete: Cascade)
   identity   Guest         @relation(fields: [identityId], references: [id])
+  devices    RoomDevice[]
+  seated     Boolean       @default(false)
   matches    MatchPlayer[]
 
   @@id([roomId, id])
@@ -71,4 +79,59 @@ model MatchPlayer {
   member   RoomMember @relation(fields: [roomId, memberId], references: [roomId, id], onDelete: NoAction)
 
   @@id([matchId, memberId])
+}
+
+model Session {
+  id        String       @id @default(uuid())
+  tokenHash String       @unique
+  guestId   String
+  guest     Guest        @relation(fields: [guestId], references: [id])
+  expiresAt DateTime     @db.Timestamptz(3)
+  revoked   Boolean      @default(false)
+  devices   RoomDevice[]
+  receipts  Receipt[]
+}
+
+enum DeviceMode {
+  DISPLAY
+  PLAYER
+}
+
+model RoomDevice {
+  roomId    String
+  sessionId String
+  memberId  String?
+  mode      DeviceMode
+  revoked   Boolean     @default(false)
+  room      Room        @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  session   Session     @relation(fields: [sessionId], references: [id])
+  member    RoomMember? @relation(fields: [roomId, memberId], references: [roomId, id], onDelete: Cascade)
+
+  @@id([roomId, sessionId])
+}
+
+model Pairing {
+  roomId      String   @id
+  room        Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  requestId   String   @unique @default(uuid())
+  tokenHash   String
+  hostEpoch   Int
+  initiatorId String
+  phoneId     String?
+  matchCode   String?
+  expiresAt   DateTime @db.Timestamptz(3)
+}
+
+model Receipt {
+  sessionId   String
+  commandId   String
+  action      String
+  roomId      String
+  fingerprint String
+  revision    Int
+  requestId   String?
+  session     Session @relation(fields: [sessionId], references: [id])
+  room        Room    @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@id([sessionId, action, commandId])
 }

@@ -2,7 +2,7 @@
 
 A group of friends shares one room for a game night. Everyone plays on their own device and talks at the table or on a voice call. An optional screen shows public progress. **Words** is the first playable game planned for release.
 
-The workspace currently builds a placeholder page and an API health endpoint. The documents describe target behavior. The [interactive prototype](docs/design/igroteka/evening.html) runs locally in a browser with sample players and simulated actions.
+The workspace builds a placeholder page and a room API. The API requires DATABASE_URL and PUBLIC_ORIGIN for device sessions and room commands. Use the exact browser origin without a trailing slash. See [device pairing](docs/architecture/rooms.md#device-pairing-api). The documents describe target behavior. The [interactive prototype](docs/design/igroteka/evening.html) runs locally in a browser with sample players and simulated actions.
 
 ## Local development
 

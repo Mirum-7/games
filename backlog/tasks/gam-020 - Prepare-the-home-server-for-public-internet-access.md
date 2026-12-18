@@ -4,7 +4,7 @@ title: Prepare the home server for public internet access
 status: Backlog
 assignee: []
 created_date: '2026-12-18T12:56:29Z'
-updated_date: '2026-12-18T13:44:04Z'
+updated_date: '2026-12-18T14:20:47Z'
 labels:
   - infrastructure
 milestone: m-7
@@ -31,4 +31,6 @@ Host the first release on a home server with a public IP address and a domain. A
 
 <!-- SECTION:NOTES:BEGIN -->
 Use Docker and the existing Nginx Proxy Manager. Keep deployment guidance to the application boundary: web and API upstreams, WebSocket support, configuration and persistent data. No additional proxy or host administration. Keep the application portable to a cloud host.
+
+Verify API throttling behind the actual reverse proxy, including shared IPs, pairing polls and concurrent guest arrivals. Do not trust unverified forwarding headers.
 <!-- SECTION:NOTES:END -->

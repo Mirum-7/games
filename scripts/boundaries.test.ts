@@ -42,3 +42,10 @@ test("shared game modules cannot bridge the client and server entries", () => {
     import "./server";
   `)).toEqual(["./client", "./server"]);
 });
+
+test("only the API imports the generated Prisma client", () => {
+  expect(forbiddenImports("apps/api/src/store.ts", 'import "../generated/prisma/client"; import "./client";'))
+    .toEqual(["./client"]);
+  expect(forbiddenImports("apps/web/app/page.tsx", 'import "../../api/generated/prisma/client";'))
+    .toEqual(["../../api/generated/prisma/client"]);
+});

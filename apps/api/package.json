@@ -3,14 +3,18 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "bun --watch src/index.ts",
+    "generate": "prisma generate",
+    "dev": "prisma generate && bun --watch src/index.ts",
     "test:db": "sh prisma/test.sh",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "prisma generate && tsc --noEmit",
     "build": "prisma generate && bun build src/index.ts --target=bun --outdir=dist"
   },
   "dependencies": {
+    "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
-    "elysia": "1.4.32"
+    "elysia": "1.4.32",
+    "pg": "8.23.1",
+    "@games/permissions": "workspace:*"
   },
   "devDependencies": {
     "prisma": "7.10.1"

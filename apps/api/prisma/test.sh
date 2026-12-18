@@ -27,6 +27,8 @@ until docker exec "$container" pg_isready -q -h 127.0.0.1 -U postgres; do
   sleep 1
 done
 
+prisma generate
 prisma migrate deploy
 prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
 docker exec -i "$container" psql -X -U postgres -v ON_ERROR_STOP=1 < prisma/tests/rosters.sql
+bun test ./src/pairing.integration.ts
