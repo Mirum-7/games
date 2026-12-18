@@ -4,7 +4,7 @@ title: Audit responsive layouts and visual hierarchy
 status: Done
 assignee: []
 created_date: '2026-12-18T16:51:03Z'
-updated_date: '2026-12-18T16:54:46Z'
+updated_date: '2026-12-18T17:00:13Z'
 labels:
   - ui
   - audit
@@ -34,8 +34,8 @@ Local production preview in Chromium with three isolated players and no shared d
 
 ### Findings in priority order
 
-1. **Medium — match results.** [DRAFT-034](../drafts/draft-034%20-%20Keep-match-time-and-points-readable-beside-long-player-names.md). Finish second with a 10-letter first name and an 8-letter surname. On [320](../assets/GAM-046/results320.png) the plus sign and each digit of +67 occupy separate lines. On [390](../assets/GAM-046/results390.png) the last digits of time and points wrap. A 40-letter unbroken name also breaks numbers in the two-column tablet and desktop layouts. Short names remained legible. The host can reach standings above the scores. For the separate answer list below the fold see [DRAFT-033](../drafts/draft-033%20-%20Make-Words-results-and-revealed-answers-easy-to-match.md) from GAM-037.
-2. **Low — short phone home.** Open the loaded catalog at scroll position zero on [320 × 640](../assets/GAM-046/home320.png). The welcome panel occupies 438 px. The only game starts at y=594 and ends at 688. Its title fits but the player count requires scrolling. The full card fits at 390 × 844. Consider reducing the illustration space only on short screens if group size needs to be visible immediately.
+1. **Medium — match results.** [GAM-051](gam-051%20-%20Keep-match-time-and-points-readable-beside-long-player-names.md). Finish second with a 10-letter first name and an 8-letter surname. On [320](../assets/GAM-046/results320.png) the plus sign and each digit of +67 occupy separate lines. On [390](../assets/GAM-046/results390.png) the last digits of time and points wrap. A 40-letter unbroken name also breaks numbers in the two-column tablet and desktop layouts. Short names remained legible. The host can reach standings above the scores. For the separate answer list below the fold see [DRAFT-033](../drafts/draft-033%20-%20Make-Words-results-and-revealed-answers-easy-to-match.md) from GAM-037.
+2. **Low — short phone home.** [GAM-052](gam-052%20-%20Fit-the-home-game-card-on-short-phones.md). Open the loaded catalog at scroll position zero on [320 × 640](../assets/GAM-046/home320.png). The welcome panel occupies 438 px. The only game starts at y=594 and ends at 688. Its title fits but the player count requires scrolling. The full card fits at 390 × 844. Consider reducing the illustration space only on short screens if group size needs to be visible immediately.
 3. **Observation — larger screens.** Open the same page on [768 × 1024](../assets/GAM-046/home768.png) and [1440 × 900](../assets/GAM-046/home1440.png). The single card ends at y=260, leaving 419 and 510 px respectively below it beside the welcome panel. The yellow panel draws attention to creation. The shelf starts near the top and the gap hides no other content. No evidence to prioritize filling it. At all three sizes code entry stands apart in the header and creation has the strongest contrast. The optional display link is visible directly beneath it, less prominent but consistently placed.
 
 ### Other checks and limits
@@ -49,5 +49,5 @@ Local production preview in Chromium with three isolated players and no shared d
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Two local three-player matches, 50 viewport checks and five saved captures. Independent review verified the evidence and links. Clarified clue placement on phones. Prioritize readable result numbers (DRAFT-034) over the partial game card on short phones. No product changes.
+Two local three-player matches, 50 viewport checks and five saved captures. Independent review verified the evidence and links. Clarified clue placement on phones. Prioritize readable result numbers (GAM-051) over the partial game card on short phones (GAM-052). No product changes in this audit.
 <!-- SECTION:FINAL_SUMMARY:END -->

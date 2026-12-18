@@ -40,6 +40,14 @@ main { width: min(1120px, 91%); margin: auto; padding-bottom: 48px; }
   .hero p { margin: 10px 0 14px; }
 }
 
+.match-result { container-type: inline-size; }
+.result-player { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.result-player time { white-space: nowrap; }
+@container (width < 346px) {
+  .result-player { flex-direction: column; align-items: start; gap: 1px; line-height: 23px; }
+  .result-player time { font-size: 15px; line-height: 21px; font-weight: 700; color: #705d50; }
+}
+
 /* The bar stays in the document flow so even a wrapped action never covers the last row. */
 main:has(.lobby-shell) { padding-bottom: 0; }
 main:has(.lobby-shell) .room-notice { position: sticky; top: 0; z-index: 1; background: var(--paper); }
