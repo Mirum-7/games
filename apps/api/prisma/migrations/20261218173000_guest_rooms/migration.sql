@@ -1,0 +1,8 @@
+-- AlterTable
+ALTER TABLE "Room" ADD COLUMN     "closed" BOOLEAN NOT NULL DEFAULT false,
+ADD COLUMN     "hostSince" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP;
+
+-- AlterTable
+ALTER TABLE "RoomMember" ADD COLUMN     "avatar" TEXT NOT NULL DEFAULT gen_random_uuid()::text,
+ADD COLUMN     "departed" BOOLEAN NOT NULL DEFAULT false,
+ADD COLUMN     "name" TEXT NOT NULL DEFAULT '';

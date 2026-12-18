@@ -11,7 +11,7 @@ export const hash = (value: string) => createHash("sha256").update(value).digest
 export const sign = (key: string, value: string) => createHmac("sha256", key).update(value).digest("hex");
 
 export class Denied extends Error {
-  constructor(readonly status: number = 403) { super(); }
+  constructor(readonly status: number = 403, readonly reason?: string) { super(); }
 }
 
 export async function newSession(client: typeof db, current: unknown) {
@@ -36,7 +36,7 @@ export async function authenticate(tx: Tx, token: string) {
 
 export async function lockRoom(tx: Tx, code: string) {
   const [room] = await tx.$queryRaw<Room[]>`SELECT * FROM "Room" WHERE code = ${code} FOR UPDATE`;
-  if (!room) throw new Denied();
+  if (!room || room.closed) throw new Denied();
   if (room.lastActivityAt.getTime() <= Date.now() - 86400000) throw new Denied(410);
   return room;
 }
@@ -47,7 +47,7 @@ export async function access(tx: Tx, room: Room, sessionId: string) {
     where: { roomId_sessionId: { roomId: room.id, sessionId } },
     include: { member: true, session: true },
   });
-  if (!device || device.revoked || device.session.revoked || device.session.expiresAt.getTime() <= Date.now()) {
+  if (!device || device.member?.departed || device.revoked || device.session.revoked || device.session.expiresAt.getTime() <= Date.now()) {
     throw new Denied();
   }
   const actor: Actor = {

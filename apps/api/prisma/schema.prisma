@@ -23,6 +23,8 @@ model Room {
   lastActivityAt DateTime     @default(now()) @db.Timestamptz(3)
   hostId         String?
   hostEpoch      Int          @default(0)
+  hostSince      DateTime     @default(now()) @db.Timestamptz(3)
+  closed         Boolean      @default(false)
   devices        RoomDevice[]
   pairing        Pairing?
   receipts       Receipt[]
@@ -40,6 +42,9 @@ model RoomMember {
   identity   Guest         @relation(fields: [identityId], references: [id])
   devices    RoomDevice[]
   seated     Boolean       @default(false)
+  name       String        @default("")
+  avatar     String        @default(dbgenerated("(gen_random_uuid())::text"))
+  departed   Boolean       @default(false)
   matches    MatchPlayer[]
 
   @@id([roomId, id])

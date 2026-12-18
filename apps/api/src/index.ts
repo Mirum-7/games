@@ -1,13 +1,25 @@
 import { Elysia, t } from "elysia";
 import { hash, db, Denied, newSession } from "./store";
 import { execute } from "./commands";
+import { Presence } from "./presence";
+
+const body = t.Object({
+  commandId: t.String({ format: "uuid" }),
+  action: t.String({ maxLength: 48 }),
+  payload: t.Record(t.String(), t.String({ maxLength: 256 }), { maxProperties: 8 }),
+});
+
+function tokenOf(value: unknown) {
+  if (typeof value !== "string" || !value) throw new Denied(401);
+  return value;
+}
 
 const errors: Record<number, string> = {
   401: "session_required", 403: "forbidden", 409: "conflict", 410: "expired",
   422: "invalid_input", 429: "too_many_requests", 500: "internal_error",
 };
 
-export function createApp(client: typeof db, origin: string | undefined) {
+export function createApp(client: typeof db, origin: string | undefined, password?: string, presence = new Presence()) {
   const attempts = new Map<string, number>();
   let reset = 0;
   function limit(key: string, maximum: number) {
@@ -22,7 +34,8 @@ export function createApp(client: typeof db, origin: string | undefined) {
         code === "VALIDATION" || code === "PARSE" ? 422 : code === "NOT_FOUND" ? 404 : 500;
       set.status = status;
       return { ok: false, error: {
-        code: errors[status] ?? "not_found", message: "Запрос отклонён", retryable: status >= 429,
+        code: (error instanceof Denied && error.reason) || errors[status] || "not_found",
+        message: "Запрос отклонён", retryable: status >= 429,
       } };
     })
     .onBeforeHandle(({ request, set, server, cookie, path }) => {
@@ -43,20 +56,27 @@ export function createApp(client: typeof db, origin: string | undefined) {
       cookie["__Host-session"].set({ value: token, secure: true, httpOnly: true, sameSite: "strict", path: "/" });
       return { ok: true };
     })
-    .post("/api/v1/rooms/:code/actions", ({ params, body, cookie }) => {
-      const token = cookie["__Host-session"].value;
-      if (typeof token !== "string" || !token) throw new Denied(401);
-      return execute(client, params.code, token, body);
-    }, {
-      body: t.Object({
-        commandId: t.String({ format: "uuid" }),
-        action: t.String({ maxLength: 48 }),
-        payload: t.Record(t.String(), t.String({ maxLength: 256 }), { maxProperties: 8 }),
-      }),
+    .post("/api/v1/rooms", ({ body, cookie }) =>
+      execute(client, null, tokenOf(cookie["__Host-session"].value), body, presence, password), { body })
+    .post("/api/v1/rooms/:code/actions", ({ params, body, cookie }) =>
+      execute(client, params.code, tokenOf(cookie["__Host-session"].value), body, presence), { body })
+    .ws("/api/v1/rooms/:code/presence", {
+      async open(ws) {
+        try {
+          const { cookie, params, request } = ws.data;
+          if (!origin || request.headers.get("origin") !== origin) throw new Denied();
+          await presence.connect(client, params.code, tokenOf(cookie["__Host-session"].value), ws.raw);
+          ws.send({ ok: true });
+        } catch {
+          ws.close(1008);
+        }
+      },
+      close(ws) { presence.disconnect(ws.raw); },
+      message(ws) { ws.close(1008); },
     });
 }
 
-export const app = createApp(db, process.env.PUBLIC_ORIGIN);
+export const app = createApp(db, process.env.PUBLIC_ORIGIN, process.env.ROOM_CREATION_PASSWORD);
 
 if (import.meta.main) {
   app.listen(Number(process.env.PORT ?? 3001));

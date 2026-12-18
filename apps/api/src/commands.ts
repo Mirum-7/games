@@ -1,29 +1,69 @@
 import { pair, type Command } from "./pairing";
 import { access, authenticate, db, Denied, lockRoom, sign } from "./store";
+import { checkPassword, control, createRoom, join } from "./rooms";
+import type { Presence } from "./presence";
 
-export function execute(client: typeof db, code: string, secret: string, command: Command) {
+export function execute(client: typeof db, code: string | null, secret: string, command: Command,
+  presence: Presence, password?: string) {
   const { action, commandId, payload } = command;
+  const creating = code === null;
+  if (creating !== (action === "room.create")) throw new Denied(422);
   return client.$transaction(async tx => {
     const session = await authenticate(tx, secret);
-    const room = await lockRoom(tx, code);
-    if (session.expiresAt.getTime() <= Date.now()) throw new Denied(401);
+    if (creating) checkPassword(password, payload.password);
     const key = { sessionId: session.id, action, commandId };
-    const fingerprint = sign(secret, JSON.stringify([code, Object.entries(payload).sort()]));
-    const receipt = await tx.receipt.findUnique({ where: { sessionId_action_commandId: key } });
-    if (receipt && receipt.fingerprint !== fingerprint) throw new Denied(409);
-    if (receipt && action === "pairing.confirm") {
-      const host = await access(tx, room, session.id);
-      if (!host.allowed("pair")) throw new Denied();
-      return { ok: true, commandId, requestId: receipt.requestId, revision: receipt.revision };
+    const fingerprint = sign(secret, JSON.stringify([code, Object.keys(payload).sort().map(key => [key, payload[key]])]));
+    const receiptWhere = { sessionId_action_commandId: key };
+    if (creating) {
+      // Serialize retries before a room exists.
+      await tx.$queryRaw`SELECT id FROM "Guest" WHERE id = ${session.guestId} FOR UPDATE`;
     }
-    const result = await pair(tx, room, session, secret, command, receipt?.requestId ?? undefined);
+    const previous = creating ? await tx.receipt.findUnique({
+      where: receiptWhere, include: { room: true },
+    }) : null;
+    const room = creating && !previous ? await createRoom(tx, session, payload)
+      : await lockRoom(tx, previous?.room.code ?? code!);
+    if (session.expiresAt.getTime() <= Date.now()) throw new Denied(401);
+    const receipt = previous ?? await tx.receipt.findUnique({ where: receiptWhere });
+    if (receipt && (receipt.fingerprint !== fingerprint || receipt.roomId !== room.id)) throw new Denied(409);
     let revision = receipt?.revision ?? room.revision;
-    if (!receipt && action !== "pairing.status") {
-      revision++;
-      await tx.room.update({ where: { id: room.id }, data: { revision, lastActivityAt: new Date() } });
+    const ack = { ok: true, commandId, revision };
+    let changed = true;
+    let result: { requestId?: string; code?: string; memberId?: string | null } = {};
+    if (action.startsWith("pairing.")) {
+      if (receipt && action === "pairing.confirm") {
+        const host = await access(tx, room, session.id);
+        if (!host.allowed("pair")) throw new Denied();
+        return { ...ack, requestId: receipt.requestId };
+      }
+      result = await pair(tx, room, session, secret, command, receipt?.requestId ?? undefined);
+      if (action !== "pairing.scan") presence.seen(room.id, session.id);
+      if (action === "pairing.status") return { ...ack, ...result };
+    } else {
+      if (action === "room.join" && !receipt) changed = await join(tx, room, session, payload);
+      const actor = await access(tx, room, session.id);
+      const { device } = actor;
+      presence.seen(room.id, session.id);
+      if (action === "room.info") {
+        const players = await tx.roomMember.findMany({
+          where: { roomId: room.id, seated: true }, select: { id: true, name: true, avatar: true },
+        });
+        return { ...ack, players, hostId: room.hostId, hostEpoch: String(room.hostEpoch), memberId: device.memberId };
+      }
+      if (creating || action === "room.join") {
+        result = { code: room.code, memberId: device.memberId };
+      } else if (!receipt) {
+        await control(tx, room, actor, command, presence);
+      }
+    }
+    if (!receipt) {
+      if (changed) {
+        revision++;
+        await tx.room.update({ where: { id: room.id }, data: { revision, lastActivityAt: new Date() } });
+      }
       await tx.receipt.create({ data: { ...key, roomId: room.id, fingerprint, revision, requestId: result.requestId } });
     }
-    return { ok: true, commandId, revision, ...result };
+    return { ...ack, revision, ...result };
   }).catch(error => {
     if (error.code === "P2002") throw new Denied(409);
     throw error;

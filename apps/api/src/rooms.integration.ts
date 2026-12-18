@@ -1,0 +1,220 @@
+import { Presence } from "./presence";
+import { expect, test } from "bun:test";
+import { createApp } from "./index";
+import { db } from "./store";
+
+const origin = "https://games.test";
+
+async function device(app: ReturnType<typeof createApp>) {
+  function post(path: string, body: object, cookie = "") {
+    return app.handle(new Request(origin + "/api/v1/" + path, {
+      method: "POST",
+      headers: { origin, cookie, "content-type": "application/json" },
+      body: JSON.stringify(body),
+    }));
+  }
+  const response = await post("sessions", {});
+  expect(response.ok).toBe(true);
+  const cookie = response.headers.get("set-cookie")!.split(";")[0];
+  return {
+    cookie,
+    create(mode: string, password?: string, commandId = crypto.randomUUID()) {
+      return post("rooms", { commandId, action: "room.create", payload: { mode, name: "Host", password } }, cookie);
+    },
+    act(code: string, action: string, payload: object) {
+      return post("rooms/" + code + "/actions", { commandId: crypto.randomUUID(), action, payload }, cookie);
+    },
+    join(code: string, name: string, mode = "PLAYER") {
+      return this.act(code, "room.join", { mode, name });
+    },
+  };
+}
+
+async function success(response: Response) {
+  expect(response.status).toBe(200);
+  const body = await response.json();
+  expect(body.ok).toBe(true);
+  return body;
+}
+
+test("both creation modes enforce the optional password while room invitations remain open", async () => {
+  const password = "synthetic-room-password";
+  const app = createApp(db, origin, password);
+  const host = await device(app);
+  const guest = await device(app);
+  for (const mode of ["PLAYER", "DISPLAY"]) {
+    expect((await host.create(mode)).status).toBe(403);
+    expect((await host.create(mode, "wrong")).status).toBe(403);
+    const commandId = crypto.randomUUID();
+    const create = () => host.create(mode, password, commandId);
+    const room = await success(await create());
+    expect(room.code).toHaveLength(6);
+    expect(await success(await create())).toEqual(room);
+    expect((await host.create(mode, "wrong", commandId)).ok).toBe(false);
+    await success(await guest.join(room.code, "Guest"));
+    const stored = await db.room.findUniqueOrThrow({ where: { code: room.code } });
+    expect(await db.roomMember.count({ where: { roomId: stored.id, seated: true } }))
+      .toBe(mode === "PLAYER" ? 2 : 1);
+  }
+  const forged = await app.handle(new Request(origin + "/api/v1/rooms", {
+    method: "POST",
+    headers: { origin, cookie: "__Host-session=fake", "content-type": "application/json" },
+    body: JSON.stringify({ commandId: crypto.randomUUID(), action: "room.create", payload: { mode: "PLAYER" } }),
+  }));
+  expect(forged.status).toBe(401);
+  const open = await device(createApp(db, origin));
+  await success(await open.create("PLAYER"));
+});
+
+test("waiting players compete for one seat while displays and reconnects bypass the limit", async () => {
+  const app = createApp(db, origin);
+  const display = await device(app);
+  const { code } = await success(await display.create("DISPLAY"));
+  const phone = await device(app);
+  const { requestId, token } = await success(await display.act(code, "pairing.start", {}));
+  const { matchCode } = await success(await phone.act(code, "pairing.scan", { token }));
+  await success(await display.act(code, "pairing.confirm", { requestId, matchCode }));
+
+  const { id: roomId } = await db.room.findUniqueOrThrow({ where: { code } });
+  const players = await Promise.all(Array.from({ length: 13 }, () => device(app)));
+  const roster: string[] = [];
+  for (const [index, player] of players.slice(0, 11).entries()) {
+    const { memberId } = await success(await player.join(code, "Guest " + index));
+    roster.push(memberId);
+  }
+  const match = await db.match.create({ data: {
+    roomId, gameId: "fixture", settings: {}, state: {}, stateVersion: 1,
+  } });
+  await db.matchPlayer.createMany({
+    data: roster.map(memberId => ({ memberId, roomId, matchId: match.id })),
+  });
+
+  const results = await Promise.all([players[11].join(code, "Alice"), players[12].join(code, "Bob")]);
+  expect(results.map(response => response.status).sort()).toEqual([200, 409]);
+  expect((await phone.join(code, "Host")).status).toBe(409);
+  expect((await success(await players[0].join(code, "Guest 0"))).memberId).toBe(roster[0]);
+  await success(await (await device(app)).join(code, "Screen", "DISPLAY"));
+  expect(await db.roomMember.count({ where: { roomId, seated: true } })).toBe(12);
+  expect(await db.matchPlayer.count({ where: { matchId: match.id } })).toBe(11);
+});
+
+test("host transfer cancels pairing and a former host display cannot remove its player", async () => {
+  const app = createApp(db, origin);
+  const display = await device(app);
+  const { code, memberId } = await success(await display.create("DISPLAY"));
+  const phone = await device(app);
+  const next = await device(app);
+  const target = (await success(await next.join(code, "Next"))).memberId;
+  async function scan() {
+    const { requestId, token } = await success(await display.act(code, "pairing.start", {}));
+    const { matchCode } = await success(await phone.act(code, "pairing.scan", { token }));
+    return { requestId, matchCode };
+  }
+  await success(await display.act(code, "pairing.confirm", await scan()));
+  expect((await success(await phone.join(code, "Host"))).memberId).toBe(memberId);
+  expect((await display.act(code, "room.leave", { hostEpoch: "0", target })).status).toBe(403);
+  const pending = await success(await display.act(code, "pairing.start", {}));
+  const other = await device(app);
+  const { matchCode } = await success(await other.act(code, "pairing.scan", { token: pending.token }));
+  await success(await phone.act(code, "host.transfer", { hostEpoch: "0", target }));
+  expect((await display.act(code, "pairing.confirm", { requestId: pending.requestId, matchCode })).ok).toBeFalse();
+  expect((await display.act(code, "room.leave", { hostEpoch: "1" })).status).toBe(403);
+  expect((await next.act(code, "room.leave", { hostEpoch: "1" })).status).toBe(409);
+  await success(await next.act(code, "room.leave", { hostEpoch: "1", target: memberId }));
+  const info = await success(await phone.act(code, "room.info", {}));
+  expect(info.hostId).toBe(memberId);
+  expect(info.players).toHaveLength(1);
+  await success(await phone.act(code, "room.leave", { hostEpoch: "2" }));
+  expect((await next.join(code, "Next")).ok).toBeFalse();
+});
+
+test("last host disconnect starts a fresh grace period and exactly one claim wins", async () => {
+  let now = Date.now();
+  let closed: (() => void) | undefined;
+  class ObservedPresence extends Presence {
+    override disconnect(socket: object) {
+      super.disconnect(socket);
+      closed?.();
+    }
+  }
+  const presence = new ObservedPresence(() => now);
+  const app = createApp(db, origin, undefined, presence);
+  const host = await device(app);
+  const { code } = await success(await host.create("DISPLAY"));
+  const phone = await device(app);
+  const { requestId, token } = await success(await host.act(code, "pairing.start", {}));
+  const { matchCode } = await success(await phone.act(code, "pairing.scan", { token }));
+  await success(await host.act(code, "pairing.confirm", { requestId, matchCode }));
+  const players = [await device(app), await device(app)];
+  const ids = await Promise.all(players.map(async player => (await success(await player.join(code, "Guest"))).memberId));
+  const claim = (player: typeof host) => player.act(code, "host.claim", { hostEpoch: "0" });
+  app.listen({ hostname: "127.0.0.1", port: 0 });
+  const sockets: WebSocket[] = [];
+  async function connect(device: typeof host) {
+    const Socket = WebSocket as unknown as new (url: string, options: Bun.WebSocketOptions) => WebSocket;
+    const socket = new Socket(`ws://127.0.0.1:${app.server!.port}/api/v1/rooms/${code}/presence`, {
+      headers: { origin, cookie: device.cookie },
+    });
+    sockets.push(socket);
+    await new Promise<void>((resolve, reject) => {
+      socket.onmessage = () => resolve();
+      socket.onclose = () => reject(new Error("Presence connection rejected"));
+      socket.onerror = () => reject(new Error("Presence connection failed"));
+    });
+    return async () => {
+      await new Promise<void>(resolve => {
+        closed = resolve;
+        socket.close();
+      });
+    };
+  }
+  try {
+    const closeDisplay = await connect(host);
+    const closePhone = await connect(phone);
+    await closeDisplay();
+    now += 181000;
+    expect((await claim(players[0])).status).toBe(409);
+    await closePhone();
+    now += 179999;
+    expect((await claim(players[0])).status).toBe(409);
+    const reconnect = await connect(host);
+    await reconnect();
+    now += 1;
+    expect((await claim(players[0])).status).toBe(409);
+    now += 179999;
+    const responses = await Promise.all(players.map(claim));
+    expect(responses.map(r => r.status).sort()).toEqual([200, 409]);
+    const winner = ids[responses.findIndex(r => r.ok)];
+    expect((await success(await host.act(code, "room.info", {}))).hostId).toBe(winner);
+    expect((await host.act(code, "pairing.start", {})).status).toBe(403);
+    const restarted = createApp(db, origin, undefined, new Presence(() => now));
+    const claimant = await device(restarted);
+    await success(await claimant.join(code, "Late"));
+    expect((await claimant.act(code, "host.claim", { hostEpoch: "1" })).status).toBe(409);
+  } finally {
+    for (const socket of sockets) socket.close();
+    await app.stop(true);
+  }
+});
+
+test("revoking both connected controllers gives them one shared grace period", async () => {
+  let now = Date.now();
+  const presence = new Presence(() => now);
+  const app = createApp(db, origin, undefined, presence);
+  const host = await device(app);
+  const { code, memberId } = await success(await host.create("DISPLAY"));
+  const phone = await device(app);
+  const { requestId, token } = await success(await host.act(code, "pairing.start", {}));
+  const { matchCode } = await success(await phone.act(code, "pairing.scan", { token }));
+  await success(await host.act(code, "pairing.confirm", { requestId, matchCode }));
+  await presence.connect(db, code, phone.cookie.split("=")[1], { readyState: 1 });
+  const guest = await device(app);
+  await success(await guest.join(code, "Guest"));
+  await presence.connect(db, code, host.cookie.split("=")[1], { readyState: 1 });
+  now += 181000;
+  await db.roomDevice.updateMany({ where: { memberId }, data: { revoked: true } });
+  const claim = () => guest.act(code, "host.claim", { hostEpoch: "0" });
+  expect((await claim()).status).toBe(409);
+  now += 180000;
+  await success(await claim());
+});

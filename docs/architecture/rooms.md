@@ -35,7 +35,7 @@ Use `@games/permissions` for role grants and contextual checks. Each command mus
 
 A host can transfer control manually. Leaving only the match preserves host rights. Before leaving the room, the host chooses a successor or closes the room if alone. Removal of an active player also runs the game's departure policy. Keep historical results.
 
-When every controller of the current host is offline for three continuous minutes, eligible members may claim control. Recheck elapsed time, connection status and host identity under the same lock as the transfer. The first valid claim wins. A reconnect before the claim cancels eligibility. A former host returning afterward remains a regular member. Refresh the views of all affected devices. **Proposed default** — Only joined members on player devices may claim. After an API restart, allow a fresh grace period if prior presence is unknown.
+When every controller of the current host is offline for three continuous minutes, eligible members may claim control. Recheck elapsed time, connection status and host identity under the same lock as the transfer. The first valid claim wins. A reconnect before the claim cancels eligibility. A former host returning afterward remains a regular member. Refresh the views of all affected devices. Only seated members on player devices may claim, including waiting players. An API restart starts a fresh three-minute grace period.
 
 ## Persistence boundaries
 
@@ -67,3 +67,14 @@ Use `rooms/{code}/actions` with a fresh UUID `commandId`, an `action` and a stri
 1. The host display sends `pairing.start` with an empty payload. Keep the returned `requestId` and share the private `token` only with the intended phone. A new request replaces the old one. Each expires after two minutes.
 2. A phone without a room binding sends `pairing.scan` with the token and shows the returned six-digit `matchCode`.
 3. The initiating display reads `pairing.status` with the request ID. Once the codes match, the host explicitly approves with `pairing.confirm` containing both `requestId` and `matchCode`. The phone keeps its own session. Confirmation links that session to the host without allocating another seat.
+
+## Guest room API
+
+Set `ROOM_CREATION_PASSWORD` on the API to require a shared password when creating a room. Omit the variable to allow open creation. An empty configured value blocks creation. Invitations always use the room code alone after session initialization.
+
+Use the same JSON command envelope as pairing. POST `room.create` to `/api/v1/rooms` with `name`, `mode` (PLAYER or DISPLAY) and the optional `password`. Use the returned six-character `code` in the actions route for all other commands.
+
+- `room.join` accepts a mode and player name. A paired phone may take a seat with PLAYER. A full room returns HTTP 409 with `room_full`. Reconnecting with the same device preserves the member ID and avatar.
+- `room.info` with an empty payload reads the public roster, caller member ID, host ID and current `hostEpoch` string. Include that epoch in transfer, claim and leave requests.
+- `host.transfer` designates a seated member by `target` ID. A departing host uses `room.leave` with a successor in the same request, or closes the room by leaving when no other player remains. A display cannot leave on a seated player's behalf.
+- Keep a WebSocket open at `/api/v1/rooms/{code}/presence`. Wait for the server acknowledgment. The channel accepts no application messages. After all host connections close, a new connection or authenticated host activity restarts the grace period. `host.claim` succeeds only after three minutes without the host. Disconnecting never frees a seat.
