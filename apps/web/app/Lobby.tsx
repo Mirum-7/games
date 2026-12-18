@@ -51,6 +51,13 @@ function Invitation({ code }: { code: string }) {
   </Card>;
 }
 
+function ReadinessIcon({ ready }: { ready: boolean }) {
+  return <svg aria-hidden className="shrink-0" width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+    {ready ? <path d="M3 8l3 3 7-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /> :
+      <><circle cx="3" cy="8" r="1.5" /><circle cx="8" cy="8" r="1.5" /><circle cx="13" cy="8" r="1.5" /></>}
+  </svg>;
+}
+
 function Players({ room }: { room: RoomSnapshot }) {
   const { players, ready, hostId, memberId } = room;
   const longest = Math.max(0, ...players.map(p => p.name.length));
@@ -68,12 +75,7 @@ function Players({ room }: { room: RoomSnapshot }) {
           return <li key={p.id} className="person" data-ready={done}>
             <div className="face">
               <Avatar avatar={p.avatar} />
-              <b aria-hidden>
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-                  {done ? <path d="M3 8l3 3 7-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /> :
-                    <><circle cx="3" cy="8" r="1.5" /><circle cx="8" cy="8" r="1.5" /><circle cx="13" cy="8" r="1.5" /></>}
-                </svg>
-              </b>
+              <b aria-hidden><ReadinessIcon ready={done} /></b>
             </div>
             <div className="name">{p.name}
               {tag && <span className="mt-0.5 block text-xs font-bold text-[#705d50]">{tag}</span>}
@@ -172,9 +174,9 @@ function LobbyBar({ room, send, game }: LobbyProps) {
       <p role="status" className="text-center text-sm font-extrabold md:text-base">{message}</p>
       {(canReady || canStart) && <div className="flex flex-1 items-center gap-3">
         {canReady && <Button variant={ready ? "confirm" : "primary"} aria-pressed={ready}
-          className={canStart ? "border-0 bg-transparent px-1 text-sm text-[#88331c] shadow-none" : "flex-1"}
+          className={canStart ? "border-0 bg-transparent px-1 text-sm text-[#88331c] shadow-none" : "flex-1 gap-1.5"}
           onClick={() => send("room.ready", { lobbyId, ready: String(!ready) })}>
-          {canStart ? "Отменить готовность" : ready ? "✓ Готов · Отменить" : "Я готов"}
+          {canStart ? "Отменить готовность" : ready ? <><ReadinessIcon ready />Готов · Отменить</> : "Я готов"}
         </Button>}
         {canStart && <Button className="flex-1 px-2" onClick={() => send("match.start", { lobbyId, hostEpoch })}>Начать игру</Button>}
       </div>}
