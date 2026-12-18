@@ -14,10 +14,18 @@ model Guest {
   sessions    Session[]
 }
 
+enum RoomPhase {
+  LOBBY
+  RESULTS
+  STANDINGS
+  FINALE
+}
+
 model Room {
   id             String       @id @default(uuid())
   code           String       @unique @db.VarChar(6)
   lobbyId        String       @default(uuid())
+  phase          RoomPhase    @default(LOBBY)
   selectedGameId String?
   settings       Json?        @db.JsonB
   revision       Int          @default(0)

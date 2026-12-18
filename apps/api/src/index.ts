@@ -55,8 +55,9 @@ export function createApp(client: typeof db, origin: string | undefined, passwor
       const ip = server?.requestIP(request)?.address ?? "local";
       limit(ip, 3000);
       if (path === "/api/v1/sessions") limit("sessions:" + ip, 120);
-      else limit(hash(String(cookie["__Host-session"].value)), 180);
+      else if (cookie["__Host-session"].value) limit(hash(String(cookie["__Host-session"].value)), 180);
     })
+    .post("/api/v1/catalog", () => ({ catalog: registry.catalog }))
     .post("/api/v1/sessions", async ({ cookie }) => {
       const token = await newSession(client, cookie["__Host-session"].value);
       cookie["__Host-session"].set({ value: token, secure: true, httpOnly: true, sameSite: "strict", path: "/" });

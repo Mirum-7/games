@@ -8,10 +8,11 @@
     "start": "next start"
   },
   "dependencies": {
-    "@games/sdk": "workspace:*",
     "@elysiajs/eden": "1.4.9",
+    "@games/sdk": "workspace:*",
     "@games/ui": "workspace:*",
     "next": "16.5.3",
+    "qrcode.react": "4.2.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zustand": "5.1.0"

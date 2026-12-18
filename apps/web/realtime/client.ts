@@ -7,6 +7,7 @@ type RoomEvent = { type: "event"; id: string; revision: number; kind: "host.chan
 type State = {
   status: "offline" | "live" | "denied";
   snapshot?: RoomSnapshot;
+  animateStandings?: boolean;
   pending?: Command;
   error?: string;
   retry?: () => void;
@@ -63,7 +64,11 @@ export function createRoomClient(code: string, onEvent?: (event: RoomEvent) => v
     if (current && current.roomId === snapshot.roomId && current.revision > snapshot.revision) return;
     attempts = 0;
     const changed = current?.viewerId !== snapshot.viewerId || current?.roomId !== snapshot.roomId;
-    setState({ ...(changed ? {} : getState()), status: "live", snapshot }, true);
+    const animateStandings = getState().status === "live" && current?.phase === "RESULTS" &&
+      snapshot.phase === "STANDINGS" && current.roomId === snapshot.roomId && current.match?.id === snapshot.match?.id;
+    setState({ ...(changed ? {} : getState()), status: "live", snapshot,
+      ...(animateStandings ? { animateStandings: true } : {}),
+    }, true);
     clearTimeout(timer);
     // The server sends a fresh projection at least every 15 seconds.
     timer = setTimeout(connect, 30000);

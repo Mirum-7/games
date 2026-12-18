@@ -3,7 +3,7 @@ import type { RoomSnapshot } from "@games/api";
 import { createRoomClient } from "./client";
 
 const snapshot: RoomSnapshot = {
-  lobbyId: "lobby", scores: {}, ready: [], match: null, selectedGameId: null, settings: null, catalog: [],
+  phase: "LOBBY", standings: [], lobbyId: "lobby", scores: {}, ready: [], match: null, selectedGameId: null, settings: null, catalog: [],
   type: "state.snapshot", revision: 3, roomId: "room", viewerId: "first", memberId: "one",
   mode: "PLAYER", players: [], hostId: "one", hostEpoch: "1", actions: ["room.leave"], serverTime: 1,
 };
@@ -134,4 +134,18 @@ test("reconnecting in a new round drops pending drafts and stale retry callbacks
     expect(submitted).toEqual(["{}"]);
     expect(c.state().retry).toBeUndefined();
   } finally { c.stop(); }
+});
+
+test("animate a live results transition but skip missed gains on reconnect", () => {
+  for (const reconnect of [false, true]) {
+    const c = setup(async () => ({ status: 200 }));
+    try {
+      c.receive({ ...snapshot, phase: "RESULTS", viewerId: "results" });
+      if (reconnect) c.browser.dispatchEvent(new Event("online"));
+      c.receive({ ...snapshot, phase: "STANDINGS", viewerId: "standings" });
+      expect(!!c.state().animateStandings).toBe(!reconnect);
+      c.receive({ ...snapshot, phase: "FINALE", viewerId: "finale" });
+      expect(c.state().animateStandings).toBeUndefined();
+    } finally { c.stop(); }
+  }
 });

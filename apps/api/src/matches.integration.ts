@@ -27,6 +27,9 @@ async function setup() {
     if (!("snapshot" in result)) throw new Error("Missing snapshot");
     return result.snapshot;
   }
+  async function present(phase: string) {
+    await send(host, "room.present", { lobbyId: (await snapshot()).lobbyId, hostEpoch, phase });
+  }
   async function ready() {
     const { lobbyId } = await snapshot();
     for (const token of [host, guest]) await send(token, "room.ready", { lobbyId, ready: "true" });
@@ -40,11 +43,11 @@ async function setup() {
   if (!match) throw new Error("Missing match");
   const finish = { matchId: match.id, roundId: match.roundId, name: "fixture.finish", input: "{}" };
   published.length = 0;
-  return { host, guest, code, roomId, memberId, send, snapshot, ready, published, start, finish };
+  return { host, guest, code, roomId, memberId, send, snapshot, ready, published, start, finish, present };
 }
 
 test("concurrent retries award once and a delayed start cannot consume the next ready lobby", async () => {
-  const { host, memberId, send, snapshot, ready, published, start, finish, code } = await setup();
+  const { host, memberId, send, snapshot, ready, published, start, finish, code, present } = await setup();
   const commandId = crypto.randomUUID();
   const complete = () => send(host, "match.act", finish, commandId);
   const [a, b] = await Promise.all([complete(), complete()]);
@@ -52,6 +55,8 @@ test("concurrent retries award once and a delayed start cannot consume the next 
   expect(published).toEqual([code]);
   expect((await snapshot()).scores[memberId]).toBe(100);
   await expect(send(host, "match.act", finish)).rejects.toMatchObject({ status: 409 });
+  await present("STANDINGS");
+  await present("LOBBY");
   const next = await ready();
   await expect(send(host, "room.configure", { ...start, gameId: "fixture", settings: "{}" }))
     .rejects.toMatchObject({ status: 409 });
@@ -71,6 +76,7 @@ test("a late database failure rolls back the result, score and receipt without p
   const commandId = crypto.randomUUID();
   await expect(send(host, "match.act", finish, commandId)).rejects.toThrow();
   const after = await snapshot();
+  expect(after.phase).toBe("LOBBY");
   expect(after.match).toEqual(before.match);
   expect(after.scores).toEqual(before.scores);
   expect(await db.receipt.count({ where: { commandId } })).toBe(0);
@@ -93,6 +99,7 @@ test("only participants receive private state and departure applies the module p
   }
   await send(guest, "match.leave", { matchId: finish.matchId });
   const departed = await snapshot(guest);
+  expect(departed.phase).toBe("LOBBY");
   expect(departed.match?.status).toBe("CANCELLED");
   expect(JSON.stringify(departed)).not.toContain("private");
 });
@@ -124,7 +131,7 @@ test("leaving the room transfers control and applies the same match departure po
 
 test("HTTP dispatch validates module input and readiness for each player including the host", async () => {
   const { createApp } = await import("./index");
-  const { host, guest, code, snapshot, send, finish } = await setup();
+  const { host, guest, code, snapshot, send, finish, present } = await setup();
   const origin = "https://games.test";
   const api = createApp(db, origin, undefined, new Presence(), registry);
   function post(input: string) {
@@ -136,8 +143,60 @@ test("HTTP dispatch validates module input and readiness for each player includi
   }
   expect((await post('{"secret":"invalid"}')).status).toBe(422);
   expect((await post("{}")).status).toBe(200);
+  await present("STANDINGS");
+  await present("LOBBY");
   const { lobbyId, ready } = await snapshot();
   expect(ready).toEqual([]);
   await send(guest, "room.ready", { lobbyId, ready: "true" });
   await expect(send(host, "match.start", { lobbyId, hostEpoch })).rejects.toMatchObject({ status: 409 });
+});
+
+test("the host presents results once to the whole room, then reopens the same lobby", async () => {
+  const { host, guest, send, snapshot, finish, present, memberId } = await setup();
+  const display = await newSession(db, undefined);
+  const late = await newSession(db, undefined);
+  await send(display, "room.join", { mode: "DISPLAY" });
+  await send(late, "room.join", { mode: "PLAYER", name: "Late" });
+  await expect(present("FINALE")).rejects.toMatchObject({ status: 409 });
+  await send(host, "match.act", finish);
+  const results = await snapshot();
+  const { lobbyId } = results;
+  expect(results.phase).toBe("RESULTS");
+  expect(results.actions).toContain("room.present");
+  expect((await snapshot(guest)).actions).not.toContain("room.present");
+  const change = { lobbyId, hostEpoch, phase: "STANDINGS" };
+  await expect(send(guest, "room.present", change)).rejects.toMatchObject({ status: 403 });
+  await expect(send(host, "room.present", { ...change, hostEpoch: "1" })).rejects.toMatchObject({ status: 409 });
+  await expect(present("FINALE")).rejects.toMatchObject({ status: 409 });
+  for (const action of ["room.ready", "room.configure", "match.start"]) {
+    expect(results.actions).not.toContain(action);
+    await expect(send(host, action, { lobbyId, hostEpoch, ready: "true", gameId: "fixture", settings: "{}" }))
+      .rejects.toMatchObject({ status: 409 });
+  }
+  const id = crypto.randomUUID();
+  await send(host, "room.present", change, id);
+  await send(guest, "room.leave", { hostEpoch });
+  const board = await snapshot(display);
+  expect(board.phase).toBe("STANDINGS");
+  expect(board.players.map(p => p.name)).not.toContain("Guest");
+  expect(board.standings).toHaveLength(2);
+  expect(board.standings).toContainEqual(expect.objectContaining({ name: "Guest", score: 0 }));
+  expect(board.standings).toContainEqual(expect.objectContaining({ id: memberId, score: 100 }));
+  await present("FINALE");
+  expect((await snapshot(late)).phase).toBe("FINALE");
+  await present("LOBBY");
+  const lobby = await snapshot();
+  expect(lobby.phase).toBe("LOBBY");
+  expect(lobby.roomId).toBe(results.roomId);
+  expect(lobby.standings).toEqual(results.standings);
+  await send(host, "room.ready", { lobbyId: lobby.lobbyId, ready: "true" });
+  expect((await snapshot()).ready).toEqual([memberId]);
+  const finale = { lobbyId: lobby.lobbyId, hostEpoch, phase: "FINALE" };
+  await send(host, "room.present", finale);
+  await present("LOBBY");
+  expect((await snapshot()).ready).toEqual([]);
+  await expect(send(host, "room.present", finale)).rejects.toMatchObject({ status: 409 });
+  await send(host, "room.present", change, id);
+  expect((await snapshot()).phase).toBe("LOBBY");
+  expect((await snapshot()).scores[memberId]).toBe(100);
 });

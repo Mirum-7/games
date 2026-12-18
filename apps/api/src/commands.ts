@@ -52,12 +52,12 @@ export function execute(client: typeof db, code: string | null, secret: string, 
         const players = await tx.roomMember.findMany({
           where: { roomId: room.id, seated: true }, select: { id: true, name: true, avatar: true },
         });
-        return { ...ack, players, hostId: room.hostId, hostEpoch: String(room.hostEpoch), memberId: device.memberId };
+        return { ...ack, players, mode: device.mode, hostId: room.hostId, hostEpoch: String(room.hostEpoch), memberId: device.memberId };
       }
       if (creating || action === "room.join") {
         result = { code: room.code, memberId: device.memberId };
       } else if (!receipt) {
-        if (action.startsWith("match.") || action === "room.ready" || action === "room.configure") {
+        if (action.startsWith("match.") || ["room.ready", "room.configure", "room.present"].includes(action)) {
           changed = await play(tx, room, actor, command, registry);
         } else {
           if (action === "room.leave") await play(tx, room, actor, command, registry);

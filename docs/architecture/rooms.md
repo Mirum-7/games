@@ -78,3 +78,9 @@ Use the same JSON command envelope as pairing. POST `room.create` to `/api/v1/ro
 - `room.info` with an empty payload reads the public roster, caller member ID, host ID and current `hostEpoch` string. Include that epoch in transfer, claim and leave requests.
 - `host.transfer` designates a seated member by `target` ID. A departing host uses `room.leave` with a successor in the same request, or closes the room by leaving when no other player remains. A display cannot leave on a seated player's behalf.
 - Keep a WebSocket open at `/api/v1/rooms/{code}/presence`. The first personalized snapshot acknowledges the subscription. The channel accepts no application messages. After all host connections close, a new connection or authenticated host activity restarts the grace period. `host.claim` succeeds only after three minutes without the host. Disconnecting never frees a seat.
+
+## Browser entry
+
+The home shelf reads registered manifests from same-origin `POST /api/v1/catalog` without creating a session. A room invitation uses `/?room=CODE`. Shared screens use `/?room=CODE&display=1`. The browser checks the device mode returned by `room.info` before subscribing and verifies it again on each snapshot. Use a separate browser profile to open a different mode for the same room.
+
+The private host pairing link carries the one-time token in a URL fragment. The phone clears the fragment before scanning. Never include a pairing token or a creation password in an invitation. The [evening presentation](../game-night.md) uses the same room and authorized devices.

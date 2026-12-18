@@ -49,7 +49,9 @@ async function save(tx: Tx, match: Live, next: Transition, now: number) {
   const { roomId, id: matchId } = match;
   await tx.match.update({ where: { id: matchId }, data: fields(next, now) });
   if (next.status === "LIVE") return;
-  await tx.room.update({ where: { id: roomId }, data: { lobbyId: crypto.randomUUID() } });
+  await tx.room.update({ where: { id: roomId }, data: {
+    lobbyId: crypto.randomUUID(), phase: next.status === "FINISHED" ? "RESULTS" : "LOBBY",
+  } });
   await tx.roomMember.updateMany({ where: { roomId, ready: true }, data: { ready: false } });
   if (next.status === "CANCELLED") return;
   const recipients = new Set(match.players.map(p => p.memberId));
@@ -96,10 +98,26 @@ export async function play(tx: Tx, room: Room, actor: Actor, { action, payload }
   const memberId = match ? participant(actor, match) : undefined;
   const leaving = action === "match.leave" || action === "room.leave";
   if (action === "room.leave" && !memberId) return true;
-  if (["room.configure", "match.start", "match.finish"].includes(action)) {
+  if (["room.configure", "room.present", "match.start", "match.finish"].includes(action)) {
     if (!actor.allowed("manage")) throw new Denied();
     if (payload.hostEpoch !== String(room.hostEpoch)) throw new Denied(409);
   }
+  if (action === "room.present") {
+    if (match || payload.lobbyId !== room.lobbyId) throw new Denied(409);
+    const { phase } = payload;
+    const valid = (room.phase === "RESULTS" && phase === "STANDINGS") ||
+      (room.phase === "STANDINGS" && (phase === "LOBBY" || phase === "FINALE")) ||
+      (room.phase === "FINALE" && phase === "LOBBY") ||
+      (room.phase === "LOBBY" && phase === "FINALE" &&
+        await tx.roomMember.findFirst({ where: { roomId, score: { not: null } }, select: { id: true } }));
+    if (!valid) throw new Denied(409);
+    if (phase === "LOBBY") {
+      await tx.roomMember.updateMany({ where: { roomId, ready: true }, data: { ready: false } });
+    }
+    await tx.room.update({ where: { id: roomId }, data: { phase, lobbyId: crypto.randomUUID() } });
+    return true;
+  }
+  if (room.phase !== "LOBBY") throw new Denied(409);
   if (action === "room.configure") {
     if (match || payload.lobbyId !== room.lobbyId) throw new Denied(409);
     const { gameId } = payload;
@@ -146,11 +164,15 @@ export async function play(tx: Tx, room: Room, actor: Actor, { action, payload }
 
 export async function gameView(tx: Tx, room: Room, actor: Actor, registry: Registry, actions: string[]) {
   const roomId = room.id;
-  const members = await tx.roomMember.findMany({
-    where: { roomId, seated: true, departed: false }, orderBy: { id: "asc" },
-    select: { id: true, name: true, avatar: true, ready: true, score: true },
+  const roster = await tx.roomMember.findMany({
+    where: { roomId, OR: [{ seated: true, departed: false }, { score: { not: null } }] },
+    orderBy: { id: "asc" },
+    select: { id: true, name: true, avatar: true, ready: true, score: true, seated: true, departed: true },
   });
+  const members = roster.filter(p => p.seated && !p.departed);
   const base = {
+    phase: room.phase,
+    standings: roster.flatMap(({ id, name, avatar, score }) => score === null ? [] : [{ id, name, avatar, score }]),
     players: members.map(({ id, name, avatar }) => ({ id, name, avatar })),
     scores: Object.fromEntries(members.flatMap(p => p.score === null ? [] : [[p.id, p.score] as const])),
     ready: members.filter(p => p.ready).map(p => p.id),
@@ -158,7 +180,10 @@ export async function gameView(tx: Tx, room: Room, actor: Actor, registry: Regis
     catalog: registry.catalog,
   };
   const current = await live(tx, roomId);
-  if (!current) {
+  if (!current && actor.allowed("manage") && (room.phase !== "LOBBY" || base.standings.length)) {
+    actions.push("room.present");
+  }
+  if (!current && room.phase === "LOBBY") {
     if (actor.allowed("manage") && base.catalog.length) actions.push("room.configure");
     if (room.selectedGameId) {
       if (actor.allowed("ready")) actions.push("room.ready");

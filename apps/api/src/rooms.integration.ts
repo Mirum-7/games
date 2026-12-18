@@ -52,6 +52,8 @@ test("both creation modes enforce the optional password while room invitations r
     expect(await success(await create())).toEqual(room);
     expect((await host.create(mode, "wrong", commandId)).ok).toBe(false);
     await success(await guest.join(room.code, "Guest"));
+    expect((await success(await host.act(room.code, "room.info", {}))).mode).toBe(mode);
+    expect((await success(await guest.act(room.code, "room.info", {}))).mode).toBe("PLAYER");
     const stored = await db.room.findUniqueOrThrow({ where: { code: room.code } });
     expect(await db.roomMember.count({ where: { roomId: stored.id, seated: true } }))
       .toBe(mode === "PLAYER" ? 2 : 1);

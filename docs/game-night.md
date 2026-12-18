@@ -33,3 +33,14 @@ Keep fractional awards through aggregation and round only for display. Compare u
 ## Playing again
 
 Playing again from the finale returns the group to the same lobby with the same room code and standings. Returning to the lobby awards no additional points. Create a new room to start everyone at zero.
+
+## Synchronized presentation
+
+The room stores a presentation phase. A live match takes precedence over the lobby. Finishing a match commits its awards and enters `RESULTS` together. Cancellation restores `LOBBY`. The host sends `room.present` with the current `hostEpoch`, `lobbyId` and target `phase`.
+
+- From `RESULTS`, advance to `STANDINGS`.
+- From `STANDINGS`, return to `LOBBY` or show `FINALE`.
+- From `LOBBY` with scored players and no live match, the host may also show `FINALE`.
+- From `FINALE`, return to `LOBBY` with readiness cleared.
+
+Each transition changes the lobby ID. A delayed request cannot advance a later presentation. All devices restore the same phase from the snapshot. Only a live transition from results to standings animates the awards. The standings include everyone who received a starting score, including players who have left.

@@ -2,7 +2,7 @@
 
 A group of friends shares one room for a game night. Everyone plays on their own device and talks at the table or on a voice call. An optional screen shows public progress. **Words** is the first playable game planned for release.
 
-The workspace builds a placeholder page and a room API. The API requires DATABASE_URL and PUBLIC_ORIGIN for device sessions and room commands. Use the exact browser origin without a trailing slash. See [device pairing](docs/architecture/rooms.md#device-pairing-api). The documents describe target behavior. The [interactive prototype](docs/design/igroteka/evening.html) runs locally in a browser with sample players and simulated actions.
+The workspace builds the lobby, optional shared display, evening standings and room API. The production shelf stays empty until the first game is registered. The API requires DATABASE_URL and PUBLIC_ORIGIN for device sessions and room commands. Use the exact browser origin without a trailing slash. See [device pairing](docs/architecture/rooms.md#device-pairing-api). The documents describe target behavior. The [interactive prototype](docs/design/igroteka/evening.html) runs locally in a browser with sample players and simulated actions.
 
 ## Local development
 
@@ -17,7 +17,7 @@ Installation sets up Lefthook in a Git checkout. Commits check staged whitespace
 
 With Docker running, use `bun run test:db` for the [isolated PostgreSQL migration and roster checks](docs/development/testing.md#room-storage).
 
-Run either service in its own terminal. Stop it with Ctrl+C.
+For a live room, apply the database migrations and run both services in separate terminals. Serve them behind [one origin](docs/deployment.md#one-public-origin) with HTTP and WebSocket requests under `/api/` forwarded to the API. Opening the standalone web port alone cannot connect to rooms. Stop each process with Ctrl+C.
 
 | Command | Local URL |
 | --- | --- |
@@ -26,7 +26,7 @@ Run either service in its own terminal. Stop it with Ctrl+C.
 
 Use `apps/` for applications, `packages/` for shared packages and `games/` for game modules. Name workspaces under `@games/`. Put private game code in `server/` or `server.ts` and browser code in `client/` or `client.tsx`. Keep shared modules independent of both entries. Lint checks statically identifiable imports against the [SDK boundaries](docs/architecture/game-sdk.md). Use literal module paths so the checks can resolve them.
 
-Tailwind and the shadcn CLI configuration live in `apps/web`. Shared UI components are planned separately.
+Tailwind and the shadcn CLI configuration live in `apps/web`. Shared UI components live in `packages/ui`.
 
 ## Start here
 
