@@ -20,6 +20,15 @@ Players talk around the same table or over an external voice call. Both scenario
 - Specify the goal, scope, agreed decisions, and verification criteria in each handoff. Avoid overlapping edits by parallel agents. Subagents must follow project rules and may only delegate further when explicitly instructed.
 - The primary agent remains responsible for user approvals, verification, and integration. Delegation does not expand the agreed scope.
 
+# Review and refactoring
+
+- Run relevant checks and review your own diff. Self-review is sufficient for trivial edits such as fixing a typo. For all other changes, ask a fresh agent who did not implement them to review the task, acceptance criteria, project rules and diff against the task's base. Use two independent reviewers with distinct focuses for changes affecting SDK contracts or the behavior of authentication, permissions or transactions. Verify UI changes in a browser.
+- Validate findings against the requirements. Resolve confirmed critical and major issues before user review, rerun affected checks and have the reviewer verify the fixes. Weigh minor issues and suggestions against their cost. Record worthwhile deferred work in the backlog. Summarize checks, fixes and remaining risks for the user.
+- Handle local cleanup within the current task. You may refactor a module independently in a separate task and branch when there is a concrete benefit. Preserve observable behavior and public contracts, and have an independent reviewer verify that they still hold.
+- Obtain user approval before architectural refactoring, including changes to package boundaries, public SDK contracts, the technology stack or the data model. Explain the problem, options and trade-offs first.
+- At the end of every milestone, assign a separate, independent agent specifically to look for overengineering across the milestone. Ask which abstractions, dependencies, code paths or tests could be removed or simplified while preserving agreed behavior. Record the outcome, including when no changes are warranted. The review is mandatory. Refactor only when the benefit is clear.
+- If an independent reviewer is unavailable, report the gap and keep the required review pending.
+
 # Git workflow
 
 - Inspect the working tree and preserve changes made by others. Work on a short-lived task branch based on main, named `<type>/GAM-<id>-<short-description>`. Keep related work on the same branch.
