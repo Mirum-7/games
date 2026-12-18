@@ -35,6 +35,11 @@ main { width: min(1120px, 91%); margin: auto; padding-bottom: 48px; }
   .tile .cover { min-height: 90px; }
 }
 
+@media (max-width: 767px) and (max-height: 700px) {
+  .hero::after { height: clamp(72px, 100svh - 550px, 145px); }
+  .hero p { margin: 10px 0 14px; }
+}
+
 /* The bar stays in the document flow so even a wrapped action never covers the last row. */
 main:has(.lobby-shell) { padding-bottom: 0; }
 main:has(.lobby-shell) .room-notice { position: sticky; top: 0; z-index: 1; background: var(--paper); }
