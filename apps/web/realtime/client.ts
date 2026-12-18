@@ -4,7 +4,7 @@ import { createStore } from "zustand/vanilla";
 
 type RoomEvent = { type: "event"; id: string; revision: number; kind: "host.changed"; hostId: string };
 type State = {
-  status: "offline" | "live" | "denied";
+  status: "offline" | "live" | "denied" | "left";
   snapshot?: RoomSnapshot;
   animateStandings?: boolean;
   pending?: Command;
@@ -40,16 +40,21 @@ export function createRoomClient(code: string, onEvent?: (event: RoomEvent) => v
   let timer: ReturnType<typeof setTimeout>;
   let attempts = 0;
   let stopped = true;
+  let leaveUnconfirmed = false;
 
-  function disconnect(denied = false) {
-    if (getState().status === "denied") return;
+  function accessLost() {
+    disconnect(getState().pending?.action === "room.leave" || leaveUnconfirmed ? "left" : "denied");
+  }
+
+  function disconnect(status: "offline" | "denied" | "left" = "offline") {
+    if (getState().status === "denied" || getState().status === "left") return;
     clearTimeout(timer);
     const previous = socket;
     socket = undefined;
     previous?.close();
-    if (denied) {
+    if (status !== "offline") {
       stopped = true;
-      setState({ status: "denied" }, true);
+      setState({ status }, true);
     } else {
       setState({ status: "offline" });
       if (!stopped) timer = setTimeout(connect, Math.min(15000, 500 * 2 ** attempts++) * (0.5 + Math.random() / 2));
@@ -60,6 +65,7 @@ export function createRoomClient(code: string, onEvent?: (event: RoomEvent) => v
     const { snapshot: current, isCurrent } = getState();
     if (current && current.roomId === snapshot.roomId && current.revision > snapshot.revision) return;
     attempts = 0;
+    leaveUnconfirmed = false;
     const changed = current?.viewerId !== snapshot.viewerId || current?.roomId !== snapshot.roomId;
     const animateStandings = getState().status === "live" && current?.phase === "RESULTS" &&
       snapshot.phase === "STANDINGS" && current.roomId === snapshot.roomId && current.match?.id === snapshot.match?.id;
@@ -82,7 +88,8 @@ export function createRoomClient(code: string, onEvent?: (event: RoomEvent) => v
       .catch(() => undefined);
     if (request !== refreshId || viewer !== getState().snapshot?.viewerId) return;
     if (current !== socket && getState().status === "live") return;
-    if (result && [401, 403, 410].includes(result.status)) return disconnect(true);
+    if (result?.status === 403) return accessLost();
+    if (result?.status === 401 || result?.status === 410) return disconnect("denied");
     if (current !== socket) return;
     if (result?.snapshot && result.snapshot.viewerId !== viewer) {
       setState({ status: "offline" }, true);
@@ -101,7 +108,10 @@ export function createRoomClient(code: string, onEvent?: (event: RoomEvent) => v
     const current = socket = io.open(code);
     timer = setTimeout(disconnect, 10000);
     current.onclose = event => {
-      if (current === socket) disconnect(event.code === 1008);
+      if (current !== socket) return;
+      if (event.code !== 1008) return disconnect();
+      // The room can revoke this socket before the leave acknowledgment arrives.
+      accessLost();
     };
     current.onmessage = event => {
       if (current !== socket) return;
@@ -114,6 +124,7 @@ export function createRoomClient(code: string, onEvent?: (event: RoomEvent) => v
   async function submit(command: Command, isCurrent?: State["isCurrent"]) {
     const { snapshot, status, pending } = getState();
     if (!snapshot || status !== "live" || pending || (isCurrent && !isCurrent(snapshot)) || !snapshot.actions.includes(command.action)) return;
+    leaveUnconfirmed = false;
     setState({
       pending: command, error: undefined, retry: undefined,
       isCurrent,
@@ -121,6 +132,9 @@ export function createRoomClient(code: string, onEvent?: (event: RoomEvent) => v
     const current = socket;
     const result = await io.post(code, command).catch(() => undefined);
     if (getState().pending !== command) return;
+    if (command.action === "room.leave" && result?.status === 200 && result.revision !== undefined) {
+      return disconnect("left");
+    }
     // A settings change keeps Start available, but its old lobby ID is already invalid.
     if (command.action === "room.configure" && current === socket && result?.revision !== undefined &&
         result.revision > getState().snapshot!.revision) {
@@ -135,8 +149,10 @@ export function createRoomClient(code: string, onEvent?: (event: RoomEvent) => v
       setState({ status: "offline" }, true);
       connect();
     } else if (result?.status === 401 || result?.status === 410) {
-      disconnect(true);
+      disconnect("denied");
     } else if (current !== socket || !result || result.status >= 429) {
+      // A lost response can be followed by a membership denial on refresh.
+      leaveUnconfirmed = command.action === "room.leave";
       const retry = () => {
         if (getState().retry === retry) void submit(command, isCurrent);
       };

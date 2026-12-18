@@ -52,7 +52,7 @@ main:has(.lobby-shell) .room-notice { position: sticky; top: 0; z-index: 1; back
   background: var(--paper); border-top: var(--edge);
   width: 100vw; left: 50%; transform: translateX(-50%);
 }
-.lobby-game .cover { width: 32%; height: 84px; border: var(--edge); flex: none; }
+.selected-game > .cover { width: 32%; height: 84px; border: var(--edge); flex: none; }
 .players { container-type: inline-size; }
 .roster {
   --cell: 5.375rem;
@@ -70,7 +70,7 @@ main:has(.lobby-shell) .room-notice { position: sticky; top: 0; z-index: 1; back
 }
 .roster .name { min-width: 0; max-width: 100%; }
 .roster .face { position: relative; flex: none; }
-.roster .face svg { width: 56px; height: auto; }
+.roster .face > svg { width: 56px; height: auto; }
 .roster .face b {
   position: absolute; right: -4px; bottom: -1px; display: grid; place-items: center;
   width: 23px; height: 23px; border: var(--edge); border-radius: 50%; background: #ffe5a0;
@@ -86,7 +86,7 @@ main:has(.lobby-shell) .room-notice { position: sticky; top: 0; z-index: 1; back
 @container style(--layout: row) {
   .roster .person { flex-direction: row; text-align: left; gap: 12px; }
   .roster .person + .person { border-top: 1px dashed #d6cbb7; padding-top: 10px; }
-  .roster .face svg { width: 42px; }
+  .roster .face > svg { width: 42px; }
   .roster .face b { display: none; }
   .roster .state {
     margin-left: auto; position: static; clip-path: none; width: auto; height: auto;
@@ -95,6 +95,8 @@ main:has(.lobby-shell) .room-notice { position: sticky; top: 0; z-index: 1; back
 }
 @media (min-width: 768px) {
   .roster .person { font-size: 1rem; }
-  .roster .face svg { width: 66px; }
-  .lobby-game .cover { height: 110px; }
+  .roster .face > svg { width: 66px; }
+  .selected-game > .cover { height: 110px; }
 }
+
+.igroteka a.home-link { color: #88331c; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }

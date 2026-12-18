@@ -52,7 +52,7 @@ export function DisplayPairing({ code, onCancel }: Props) {
     }
   }
 
-  return <div className="grid gap-4">
+  return <div className="grid gap-4" aria-busy={status === "confirming"}>
     <h2 className="text-2xl font-extrabold">Телефон ведущего</h2>
     {status === "done" ? <p role="status">Телефон подключён</p> :
       status === "failed" ? <p role="alert">Запрос недоступен. Проверьте подключение телефона или откройте новый QR-код.</p> :

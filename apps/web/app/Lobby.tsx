@@ -68,7 +68,12 @@ function Players({ room }: { room: RoomSnapshot }) {
           return <li key={p.id} className="person" data-ready={done}>
             <div className="face">
               <Avatar avatar={p.avatar} />
-              <b aria-hidden>{done ? "✓" : "···"}</b>
+              <b aria-hidden>
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                  {done ? <path d="M3 8l3 3 7-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /> :
+                    <><circle cx="3" cy="8" r="1.5" /><circle cx="8" cy="8" r="1.5" /><circle cx="13" cy="8" r="1.5" /></>}
+                </svg>
+              </b>
             </div>
             <div className="name">{p.name}
               {tag && <span className="mt-0.5 block text-xs font-bold text-[#705d50]">{tag}</span>}
@@ -98,7 +103,7 @@ function GameChoice({ room, send, game }: LobbyProps) {
   }
   return <Card className="lobby-game min-w-0 p-4 pb-3 md:p-5">
     {game ? <>
-      <div className="flex items-center gap-2 sm:gap-4">
+      <div className="selected-game flex items-center gap-2 sm:gap-4">
         <Cover game={game} />
         <div className="min-w-0 grow">
           <h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">{game.title}</h1>
@@ -264,7 +269,7 @@ export function Lobby({ code, room, send, animate, children }: Props) {
             {actions.includes("room.leave") && <Button variant="secondary" disabled={transfer && !target} onClick={() => control("room.leave")}>
               {transfer ? "Передать и выйти" : memberId === room.hostId || room.mode === "DISPLAY" ? "Закрыть комнату" : "Выйти из комнаты"}
             </Button>}
-            <Link className="link" href="/">На главную</Link>
+            <Link className="link home-link" href="/">На главную</Link>
           </div>}
     </Modal>}
   </div>;

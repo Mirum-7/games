@@ -100,7 +100,7 @@ function Route() {
   const code = params.get("room")?.toUpperCase();
   const display = params.has("display");
   if (!code) return display ? <><Header /><Entry mode="DISPLAY" onEntered={enteredDisplay} onCancel={home} /></> : <Home />;
-  if (!/^[A-Z2-9]{6}$/.test(code)) return <><Header /><p>Проверьте код приглашения. <Link href="/">На главную</Link></p></>;
+  if (!/^[A-Z2-9]{6}$/.test(code)) return <><Header /><p>Проверьте код приглашения. <Link className="home-link" href="/">На главную</Link></p></>;
   return <Room key={code + display} code={code} display={display} />;
 }
 

@@ -6,7 +6,7 @@ import { createRoomClient } from "./client";
 const snapshot: RoomSnapshot = {
   phase: "LOBBY", standings: [], lobbyId: "lobby", scores: {}, ready: [], match: null, selectedGameId: null, settings: null, catalog: [],
   type: "state.snapshot", revision: 3, roomId: "room", viewerId: "first", memberId: "one",
-  mode: "PLAYER", players: [], hostId: "one", hostEpoch: "1", actions: ["room.leave"], serverTime: 1,
+  mode: "PLAYER", players: [], hostId: "one", hostEpoch: "1", actions: ["room.leave", "room.ready"], serverTime: 1,
 };
 
 function setup(post: NonNullable<Parameters<typeof createRoomClient>[2]>["post"]) {
@@ -52,7 +52,7 @@ test("acknowledgments trigger recovery and a denial clears all data", async () =
     ? { status: 200, snapshot: { ...snapshot, revision: 4 } }
     : { status: 200, revision: 4 });
   try {
-    await c.send("first", "room.leave", {});
+    await c.send("first", "room.ready", { ready: "true" });
     await Promise.resolve();
     expect(c.state().snapshot?.revision).toBe(4);
     c.receive({ type: "event", kind: "host.changed", id: "change", revision: 4 });
@@ -112,7 +112,7 @@ test("a snapshot denial clears the stale screen during reconnect", async () => {
   const c = setup(async (_, command) => command.action === "room.snapshot"
     ? result.promise : { status: 200, revision: 5 });
   try {
-    await c.send("first", "room.leave", {});
+    await c.send("first", "room.ready", { ready: "true" });
     c.browser.dispatchEvent(new Event("offline"));
     result.resolve({ status: 403 });
     await Bun.sleep(0);
@@ -218,4 +218,37 @@ test("settings stay pending until the acknowledged lobby is available for start"
     expect(c.state().pending).toBeUndefined();
     expect(c.state().snapshot?.lobbyId).toBe("new");
   } finally { c.stop(); }
+});
+
+test("leaving clears the room whether the acknowledgment or socket close arrives first", async () => {
+  for (const socketFirst of [true, false]) {
+    const c = setup(async () => ({ status: 200, revision: 4 }));
+    try {
+      const socket = c.socket();
+      const leave = c.send("first", "room.leave", {});
+      const close = () => socket.onclose!.call(socket, { code: 1008 } as CloseEvent);
+      if (socketFirst) close();
+      await leave;
+      if (!socketFirst) close();
+      expect(c.state()).toEqual({ status: "left" });
+    } finally { c.stop(); }
+  }
+});
+
+test("a lost leave response returns home only if membership is gone", async () => {
+  for (const active of [true, false]) {
+    const c = setup(async (_, command) => {
+      if (command.action === "room.leave") throw new Error("Response lost");
+      return active ? { status: 200, snapshot } : { status: 403 };
+    });
+    try {
+      await c.send("first", "room.leave", {});
+      await Bun.sleep(0);
+      if (active) {
+        expect(c.state().status).toBe("live");
+        c.socket().onclose!.call(c.socket(), { code: 1008 } as CloseEvent);
+        expect(c.state().status).toBe("denied");
+      } else expect(c.state()).toEqual({ status: "left" });
+    } finally { c.stop(); }
+  }
 });

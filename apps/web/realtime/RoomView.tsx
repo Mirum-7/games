@@ -20,7 +20,12 @@ export function RoomView({ code, mode, children, games = [] }: Props) {
   useEffect(() => client.start(), [client]);
   const { snapshot, status, error, pending, retry, animateStandings } = useStore(client.store);
 
-  if (status === "denied") return <p role="alert">Доступ к комнате закрыт. <Link href="/">На главную</Link></p>;
+  useEffect(() => {
+    if (status === "left") location.replace("/");
+  }, [status]);
+
+  if (status === "left") return null;
+  if (status === "denied") return <p role="alert">Доступ к комнате закрыт. <Link className="home-link" href="/">На главную</Link></p>;
   if (!snapshot) return <p role="status">Подключаемся к комнате…</p>;
   if (snapshot.mode !== mode) return <ModeConflict />;
   const offline = status !== "live";
@@ -59,5 +64,5 @@ export function RoomView({ code, mode, children, games = [] }: Props) {
 
 export function ModeConflict() {
   return <p role="alert">Этот браузер уже подключён к комнате в другом режиме.
-    Откройте комнату на другом устройстве или в отдельном профиле браузера. <Link href="/">На главную</Link></p>;
+    Откройте комнату на другом устройстве или в отдельном профиле браузера. <Link className="home-link" href="/">На главную</Link></p>;
 }
