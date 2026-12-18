@@ -4,12 +4,14 @@ title: Deliver personalized state snapshots
 status: Backlog
 assignee: []
 created_date: '2026-12-18T12:56:29Z'
-updated_date: '2026-12-18T14:02:39Z'
+updated_date: '2026-12-18T14:52:32Z'
 labels:
   - realtime
 milestone: m-2
 dependencies:
   - GAM-009
+documentation:
+  - docs/architecture/frontend.md
 ordinal: 11000
 ---
 

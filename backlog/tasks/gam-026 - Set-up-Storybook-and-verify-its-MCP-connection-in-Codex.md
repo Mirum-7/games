@@ -4,7 +4,7 @@ title: Set up Storybook and verify its MCP connection in Codex
 status: Backlog
 assignee: []
 created_date: '2026-12-18T13:37:52Z'
-updated_date: '2026-12-18T13:41:45Z'
+updated_date: '2026-12-18T14:52:32Z'
 labels:
   - frontend
   - design
@@ -13,6 +13,8 @@ milestone: m-3
 dependencies:
   - GAM-006
   - GAM-023
+documentation:
+  - docs/architecture/frontend.md
 ordinal: 26000
 ---
 
