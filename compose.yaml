@@ -1,0 +1,54 @@
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: games
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a hexadecimal database password}
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "games"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    image: ${COMPOSE_PROJECT_NAME}-app
+    pull_policy: never
+    working_dir: /app/apps/api
+    command: ["./node_modules/.bin/prisma", "migrate", "deploy"]
+    environment:
+      DATABASE_URL: &database postgresql://games:${POSTGRES_PASSWORD}@db:5432/games
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    image: ${COMPOSE_PROJECT_NAME}-app
+    build: .
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: *database
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?Set the browser origin}
+      ROOM_CREATION_PASSWORD:
+    ports:
+      - "127.0.0.1:${API_PORT:-3001}:3001"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    image: ${COMPOSE_PROJECT_NAME}-app
+    pull_policy: never
+    restart: unless-stopped
+    command: ["bun", "run", "--filter", "@games/web", "start"]
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_started
+
+volumes:
+  data:

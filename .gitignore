@@ -33,3 +33,6 @@ test-results/
 # Generated framework declarations and database client
 apps/web/next-env.d.ts
 apps/api/generated/
+
+# Host-specific proxy network
+/compose.override.yaml
