@@ -107,7 +107,7 @@ function Screen() {
       previousWord={assignment.previousWord} disabled={!actions.includes("words.submit")}
       onConfirm={word => send("words.submit", { version: assignment.version, word })} /> :
       <div className="grid gap-3">
-        {mine && !setup && <h2 className="text-xl font-extrabold">{mine.place ? "Все слова" : "Подсказки"}</h2>}
+        {mine && !setup && <h2 className="text-xl font-extrabold">{mine.place ? "Все слова" : "Слова других игроков"}</h2>}
         {list}
       </div>}
   </section>;
