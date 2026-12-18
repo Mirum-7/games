@@ -4,7 +4,7 @@ title: Deliver personalized state snapshots
 status: Backlog
 assignee: []
 created_date: '2026-12-18T12:56:29Z'
-updated_date: '2026-12-18T13:40:55Z'
+updated_date: '2026-12-18T14:02:39Z'
 labels:
   - realtime
 milestone: m-2
@@ -30,4 +30,6 @@ Send commands over HTTP and deliver snapshots and one-time events over WebSocket
 
 <!-- SECTION:NOTES:BEGIN -->
 Show the current screen immediately after reconnecting. Players talk at the table, so skip summaries and replays of missed events.
+
+Extend the integration scenarios to cover two cases from the M0 review. Delay a start command until the same room returns to a ready lobby after a match. The stale command must not start another match. Expire one device session while its WebSocket stays open in an active room. Verify that private snapshots and events stop for that device while authorized devices continue receiving updates.
 <!-- SECTION:NOTES:END -->
