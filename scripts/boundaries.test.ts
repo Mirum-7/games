@@ -65,3 +65,38 @@ test("the base and server SDK cannot re-export client dependencies", () => {
       .toEqual(["react", "./client/ui", "@games/ui"]);
   }
 });
+
+test("only composition roots and tests consume concrete game entries", () => {
+  const imports = `
+    import "@games/words/client";
+    export * from "@games/words/server";
+    import("@games/fixture/server");
+  `;
+  for (const file of ["packages/ui/src/index.tsx", "packages/sdk/src/index.ts", "apps/api/src/matches.ts", "apps/web/app/page.tsx"]) {
+    expect(forbiddenImports(file, imports)).toEqual(["@games/words/client", "@games/words/server", "@games/fixture/server"]);
+  }
+  expect(forbiddenImports("apps/api/src/games.ts", imports)).toEqual(["@games/words/client"]);
+  expect(forbiddenImports("apps/web/games.tsx", imports)).toEqual(["@games/words/server", "@games/fixture/server"]);
+  expect(forbiddenImports("apps/api/src/matches.integration.ts", 'import "@games/fixture/server";')).toEqual([]);
+  expect(forbiddenImports("apps/web/realtime/client.test.ts", 'import "@games/words/client";')).toEqual([]);
+  expect(forbiddenImports("games/words/src/server.test.ts", 'import "@games/fixture/server";')).toEqual(["@games/fixture/server"]);
+});
+
+test("game source paths and aliases cannot bypass game entry restrictions", () => {
+  const paths = { "@games/sdk": [process.cwd() + "/games/words/src/server.ts"] };
+  expect(forbiddenImports("apps/api/src/matches.ts", `
+    import "../../../games/words/src/server";
+    import "@games/sdk";
+    import "@games/words/src/server";
+  `, { paths })).toEqual(["../../../games/words/src/server", "@games/sdk", "@games/words/src/server"]);
+  expect(forbiddenImports("apps/api/src/games.ts", 'import "@games/words/src/server";')).toEqual(["@games/words/src/server"]);
+});
+
+test("aliases cannot disguise private code as a client entry or the SDK", () => {
+  for (const file of ["games/words/src/server.ts", "apps/api/src/store.ts"]) {
+    const paths = { "@games/words/client": [process.cwd() + "/" + file] };
+    expect(forbiddenImports("apps/web/games.tsx", 'import "@games/words/client";', { paths })).toEqual(["@games/words/client"]);
+  }
+  const paths = { "@games/sdk": [process.cwd() + "/games/words/src/server.ts"] };
+  expect(forbiddenImports("games/words/src/client.tsx", 'import "@games/sdk";', { paths })).toEqual(["@games/sdk"]);
+});

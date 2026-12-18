@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { RoomSnapshot } from "@games/api";
-import { assignmentVersion } from "@games/words/client";
+import { games } from "../games";
 import { createRoomClient } from "./client";
 
 const snapshot: RoomSnapshot = {
@@ -67,17 +67,22 @@ test("acknowledgments trigger recovery and a denial clears all data", async () =
 
 test("retry preserves the original intent only in the same viewer context", async () => {
   const ids: string[] = [];
+  const targets: string[] = [];
   const c = setup(async (_, command) => {
     if (command.action === "room.snapshot") return { status: 200, snapshot };
     ids.push(command.commandId);
+    targets.push(command.payload.target);
     throw new Error("Offline");
   });
   try {
-    await c.send("first", "room.leave", {});
+    const payload = { target: "original" };
+    await c.send("first", "room.leave", payload);
+    payload.target = "changed";
     const retry = c.state().retry!;
     expect(ids).toHaveLength(1);
     retry();
     expect(ids).toEqual([ids[0], ids[0]]);
+    expect(targets).toEqual(["original", "original"]);
     c.receive({ ...snapshot, viewerId: "second" });
     retry();
     expect(c.state().pending).toBeUndefined();
@@ -152,6 +157,7 @@ test("animate a live results transition but skip missed gains on reconnect", () 
 });
 
 test("only a changed assignment invalidates a failed Words submission, even before the failure arrives", async () => {
+  const { actionVersion } = games.find(game => game.manifest.id === "words")!;
   for (const late of [false, true]) {
     const response = Promise.withResolvers<{ status: number }>();
     let submissions = 0;
@@ -168,7 +174,7 @@ test("only a changed assignment invalidates a failed Words submission, even befo
       c.receive(frame(4, "1"));
       const send = () => c.send("first", "match.act", {
         matchId: "m", roundId: "setup", name: "words.submit", input: '{"version":"1","word":"ice"}',
-      }, next => assignmentVersion(next.match?.view) === "1");
+      }, next => actionVersion(next.match?.view) === "1");
       const request = send();
       if (late) c.receive(frame(6, "2"));
       response.resolve({ status: 503 });

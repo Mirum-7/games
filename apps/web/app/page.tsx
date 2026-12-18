@@ -3,11 +3,10 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { treaty } from "@elysiajs/eden";
-import type { app } from "@games/api";
+import { api, timeout } from "../api";
 import type { Manifest } from "@games/sdk";
 import { Button, Card, Field } from "@games/ui";
-import { assignmentVersion, client as words, WordsRoom } from "@games/words/client";
+import { games, GameContext } from "../games";
 import { Entry, resume } from "../entry";
 import { PhonePairing } from "../pairing";
 import { ModeConflict, RoomView } from "../realtime/RoomView";
@@ -22,8 +21,7 @@ function Home() {
   const [dialog, setDialog] = useState<"create" | "join" | "display" | Manifest>();
   const [catalog, setCatalog] = useState<Manifest[] | null>();
   useEffect(() => {
-    const api = treaty<typeof app>(location.origin, { parseDate: false });
-    void api.api.v1.catalog.post(undefined, { fetch: { signal: AbortSignal.timeout(10000) } })
+    void api().catalog.post(undefined, timeout())
       .then(({ data }) => setCatalog(data && "catalog" in data ? data.catalog : null)).catch(() => setCatalog(null));
   }, []);
   const close = () => setDialog(undefined);
@@ -90,14 +88,9 @@ function Room({ code, display }: { code: string; display: boolean }) {
   if (binding === "failed") return <><Header /><Button onClick={() => location.reload()}>Повторить подключение</Button></>;
   if (!binding) return <><Header /><Entry mode={mode} code={code} onEntered={display ? enteredDisplay : entered} onCancel={home} /></>;
   if (binding !== mode) return <ModeConflict />;
-  return <RoomView code={code} mode={mode} games={[words]} actionVersion={assignmentVersion}>
+  return <RoomView code={code} mode={mode} games={games}>
     {(room, send, animate, screen) => <Lobby animate={animate} code={code} room={room} send={send}>
-      <WordsRoom value={{
-        serverTime: room.serverTime,
-        names: Object.fromEntries(room.standings.map(({ id, name, avatar }) => [id, { name, avatar }])),
-      }}>
-        {screen}
-      </WordsRoom>
+      <GameContext room={room}>{screen}</GameContext>
     </Lobby>}
   </RoomView>;
 }

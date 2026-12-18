@@ -1,8 +1,7 @@
 import { randomInt } from "node:crypto";
 import type { Room, Session } from "../generated/prisma/client";
 import { access, Denied, hash, sign, type Tx } from "./store";
-
-export type Command = { commandId: string; action: string; payload: Record<string, string> };
+import type { Command } from "./commands";
 
 export async function pair(tx: Tx, room: Room, session: Session, secret: string,
   { action, commandId, payload }: Command, retryId?: string) {

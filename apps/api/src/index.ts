@@ -1,5 +1,6 @@
 import { GameError } from "@games/sdk/server";
-import { games, runDeadlines } from "./matches";
+import { games } from "./games";
+import { runDeadlines } from "./matches";
 import { Delivery } from "./snapshots";
 export type { RoomSnapshot } from "./snapshots";
 import { cron } from "@elysiajs/cron";
@@ -64,9 +65,9 @@ export function createApp(client: typeof db, origin: string | undefined, passwor
       return { ok: true };
     })
     .post("/api/v1/rooms", ({ body, cookie }) =>
-      execute(client, null, tokenOf(cookie["__Host-session"].value), body, presence, password), { body })
+      execute(client, null, tokenOf(cookie["__Host-session"].value), body, presence, registry, password), { body })
     .post("/api/v1/rooms/:code/actions", ({ params, body, cookie }) =>
-      execute(client, params.code, tokenOf(cookie["__Host-session"].value), body, presence, undefined, code => delivery.publish(code), registry), { body })
+      execute(client, params.code, tokenOf(cookie["__Host-session"].value), body, presence, registry, undefined, code => delivery.publish(code)), { body })
     .decorate("tickGames", () => runDeadlines(client, registry, code => delivery.publish(code)))
     .ws("/api/v1/rooms/:code/presence", {
       async open(ws) {

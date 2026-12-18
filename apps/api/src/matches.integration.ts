@@ -15,12 +15,12 @@ async function setup() {
   const guest = await newSession(db, undefined);
   const created = await execute(db, null, host, {
     commandId: crypto.randomUUID(), action: "room.create", payload: { mode: "PLAYER", name: "Host" },
-  }, presence);
+  }, presence, registry);
   if (!("code" in created && created.code && created.memberId)) throw new Error("Missing host");
   const { code, memberId } = created;
   const published: string[] = [];
   function send(token: string, action: string, payload: Record<string, string>, commandId = crypto.randomUUID()) {
-    return execute(db, code, token, { commandId, action, payload }, presence, undefined, room => published.push(room), registry);
+    return execute(db, code, token, { commandId, action, payload }, presence, registry, undefined, room => published.push(room));
   }
   async function snapshot(token = host) {
     const result = await send(token, "room.snapshot", {});

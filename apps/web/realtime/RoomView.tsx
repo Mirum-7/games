@@ -11,12 +11,11 @@ import { createRoomClient } from "./client";
 type Props = {
   code: string;
   mode: RoomSnapshot["mode"];
-  actionVersion?: (view: unknown) => string | undefined;
-  games?: readonly ClientGame[];
+  games?: readonly (ClientGame & { actionVersion?: (view: unknown) => string | undefined })[];
   children?: (snapshot: RoomSnapshot, send: (action: string, payload: Record<string, string>) => void, animate: boolean, screen: ReactNode) => ReactNode;
 };
 
-export function RoomView({ code, mode, children, actionVersion, games = [] }: Props) {
+export function RoomView({ code, mode, children, games = [] }: Props) {
   const client = useMemo(() => createRoomClient(code), [code]);
   useEffect(() => client.start(), [client]);
   const { snapshot, status, error, pending, retry, animateStandings } = useStore(client.store);
@@ -27,6 +26,7 @@ export function RoomView({ code, mode, children, actionVersion, games = [] }: Pr
   const offline = status !== "live";
   const { match, viewerId } = snapshot;
   const game = games.find(g => g.manifest.id === match?.gameId);
+  const actionVersion = game?.actionVersion;
   const Screen = snapshot.mode === "DISPLAY" ? game?.Display ?? game?.Screen : game?.Screen;
   const screen = match && Screen && (match.status === "LIVE" || snapshot.phase === "RESULTS") ? (
     <GameProvider value={{

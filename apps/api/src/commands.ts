@@ -1,12 +1,15 @@
-import { games, play } from "./matches";
+import type { Registry } from "@games/sdk/server";
+import { play } from "./matches";
 import { snapshot } from "./snapshots";
-import { pair, type Command } from "./pairing";
+import { pair } from "./pairing";
 import { access, authenticate, db, Denied, lockRoom, sign } from "./store";
 import { checkPassword, control, createRoom, join } from "./rooms";
 import type { Presence } from "./presence";
 
+export type Command = { commandId: string; action: string; payload: Record<string, string> };
+
 export function execute(client: typeof db, code: string | null, secret: string, command: Command,
-  presence: Presence, password?: string, publish?: (code: string) => void, registry = games) {
+  presence: Presence, registry: Registry, password?: string, publish?: (code: string) => void) {
   const { action, commandId, payload } = command;
   const creating = code === null;
   if (creating !== (action === "room.create")) throw new Denied(422);

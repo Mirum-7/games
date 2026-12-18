@@ -1,14 +1,10 @@
-import { words } from "@games/words/server";
 import { isDeepStrictEqual } from "node:util";
 import { can } from "@games/permissions";
-import { Registry, type Context, type Transition } from "@games/sdk/server";
+import type { Registry, Context, Transition } from "@games/sdk/server";
 import type { Data } from "@games/sdk";
 import type { Room } from "../generated/prisma/client";
-import { type access, type db, Denied, lockRoom, type Tx } from "./store";
-import type { Command } from "./pairing";
-
-export const games = new Registry([words]);
-type Actor = Awaited<ReturnType<typeof access>>;
+import { type RoomActor, type db, Denied, lockRoom, type Tx } from "./store";
+import type { Command } from "./commands";
 
 function parse(value: string): Data {
   try {
@@ -31,7 +27,7 @@ function context(match: Live, leaving?: string, now = Date.now()): Context {
     .filter(p => !p.leftAt && p.memberId !== leaving).map(p => p.memberId) };
 }
 
-function participant({ device }: Actor, match: Live) {
+function participant({ device }: RoomActor, match: Live) {
   const active = match.players.some(p => p.memberId === device.memberId && !p.leftAt);
   return can({
     host: false, mode: device.mode, seated: !!device.member?.seated, participant: active, eligible: active,
@@ -93,7 +89,7 @@ async function start(tx: Tx, room: Room, registry: Registry) {
   await tx.matchPlayer.createMany({ data: players.map(memberId => ({ roomId, matchId, memberId })) });
 }
 
-export async function play(tx: Tx, room: Room, actor: Actor, { action, payload }: Command, registry: Registry) {
+export async function play(tx: Tx, room: Room, actor: RoomActor, { action, payload }: Command, registry: Registry) {
   const roomId = room.id;
   const match = await live(tx, roomId);
   const memberId = match ? participant(actor, match) : undefined;
@@ -163,7 +159,7 @@ export async function play(tx: Tx, room: Room, actor: Actor, { action, payload }
   return true;
 }
 
-export async function gameView(tx: Tx, room: Room, actor: Actor, registry: Registry, actions: string[]) {
+export async function gameView(tx: Tx, room: Room, actor: RoomActor, registry: Registry, actions: string[]) {
   const roomId = room.id;
   const roster = await tx.roomMember.findMany({
     where: { roomId, OR: [{ seated: true, departed: false }, { score: { not: null } }] },

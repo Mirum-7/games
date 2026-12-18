@@ -1,8 +1,9 @@
-import { games, gameView } from "./matches";
+import type { Registry } from "@games/sdk/server";
+import { gameView } from "./matches";
 import type { Room } from "../generated/prisma/client";
-import { access, db, Denied, hash, lockRoom, roomLifetime, type Tx } from "./store";
+import { access, db, Denied, hash, lockRoom, roomLifetime, type RoomActor, type Tx } from "./store";
 
-export async function snapshot(tx: Tx, room: Room, actor: Awaited<ReturnType<typeof access>>, registry = games) {
+export async function snapshot(tx: Tx, room: Room, actor: RoomActor, registry: Registry) {
   const { device, allowed } = actor;
   const actions: string[] = [];
   const game = await gameView(tx, room, actor, registry, actions);
@@ -33,7 +34,7 @@ type Socket = { readyState: number; send(data: string): number; close(code: numb
 export class Delivery {
   private readonly subscribers = new Map<Socket, { code: string; refresh(): void; stop(): void }>();
 
-  constructor(private readonly client: typeof db, private readonly registry = games) {}
+  constructor(private readonly client: typeof db, private readonly registry: Registry) {}
 
   publish(code: string) {
     for (const sub of this.subscribers.values()) if (sub.code === code) sub.refresh();

@@ -1,24 +1,18 @@
-import { treaty } from "@elysiajs/eden";
-import type { app } from "@games/api";
+import { api, createCommand, timeout, type Command } from "../api";
 
 export type EntryTarget = { code?: string; mode: "PLAYER" | "DISPLAY"; seat?: boolean };
 
-const api = () => treaty<typeof app>(location.origin, { parseDate: false }).api.v1;
-const timeout = () => ({ fetch: { signal: AbortSignal.timeout(10000) } });
-
 export async function resume(code: string) {
-  const { status, data } = await api().rooms({ code }).actions.post({
-    commandId: crypto.randomUUID(), action: "room.info", payload: {},
-  }, timeout());
+  const { status, data } = await api().rooms({ code }).actions.post(createCommand("room.info"), timeout());
   if ([401, 403, 410].includes(status)) return false;
   if (!data || !("mode" in data)) throw new Error("Room info unavailable");
   return data.mode;
 }
 
 type Intent = EntryTarget & { name: string; password: string };
-type Command = { intent: Intent; commandId: string; action: string; payload: Record<string, string> };
+type EntryCommand = Command & { intent: Intent };
 
-export function entryCommand(intent: Intent, previous?: Command): Command {
+export function entryCommand(intent: Intent, previous?: EntryCommand): EntryCommand {
   const { code, mode, name, password, seat } = intent;
   if (previous) {
     const last = previous.intent;
@@ -28,7 +22,7 @@ export function entryCommand(intent: Intent, previous?: Command): Command {
   const payload: Record<string, string> = { mode };
   if (!code || (mode === "PLAYER" && !seat)) payload.name = name;
   if (!code && password) payload.password = password;
-  return { intent, commandId: crypto.randomUUID(), action: code ? "room.join" : "room.create", payload };
+  return { intent, ...createCommand(code ? "room.join" : "room.create", payload) };
 }
 
 export function failure(status: number, creating: boolean, value?: unknown) {
@@ -44,7 +38,7 @@ export function failure(status: number, creating: boolean, value?: unknown) {
   return "Не удалось подключиться. Попробуйте ещё раз.";
 }
 
-export async function enter({ intent, commandId, action, payload }: Command) {
+export async function enter({ intent, commandId, action, payload }: EntryCommand) {
   const client = api();
   const { code, seat } = intent;
   if (!seat) {

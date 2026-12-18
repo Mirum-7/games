@@ -1,7 +1,7 @@
 import { randomInt, timingSafeEqual } from "node:crypto";
 import type { Room, Session } from "../generated/prisma/client";
-import { type access, Denied, hash, type Tx } from "./store";
-import type { Command } from "./pairing";
+import { type RoomActor, Denied, hash, type Tx } from "./store";
+import type { Command } from "./commands";
 import type { Presence } from "./presence";
 
 type Payload = Command["payload"];
@@ -81,7 +81,7 @@ async function transfer(tx: Tx, room: Room, target: string) {
   await tx.pairing.deleteMany({ where: { roomId: room.id } });
 }
 
-export async function control(tx: Tx, room: Room, actor: Awaited<ReturnType<typeof access>>,
+export async function control(tx: Tx, room: Room, actor: RoomActor,
   command: Command, presence: Presence) {
   const { action, payload } = command;
   const { device, allowed } = actor;

@@ -13,6 +13,8 @@ When a player confirms a guess, the game sends an action through `@games/sdk/rea
 3. **Zustand** holds the latest authorized room and match view and connection status. The shared client checks the viewer context and revision before replacing the view. Components subscribe to the data they need.
 4. **React** keeps local details such as an open dialog or an unsent word in component state. Discard drafts when their context expires.
 
+The [web HTTP helpers](../../apps/web/api.ts) configure Eden and copy the payload when creating a command. Each HTTP attempt gets a fresh ten-second timeout. Entry, pairing and realtime delivery each decide when to retry the same command.
+
 While offline, show the last authorized view as stale and read-only. The shared client reconnects, reconciles pending commands and uses Eden Treaty to fetch a snapshot if delivery falls behind. Clear the old view on loss of access. See [delivery and recovery](realtime.md) for ordering and retry rules.
 
 ## Shared UI and games

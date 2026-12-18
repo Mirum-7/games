@@ -1,8 +1,7 @@
-import { treaty } from "@elysiajs/eden";
-import type { app, RoomSnapshot } from "@games/api";
+import { api, createCommand, timeout, type Command } from "../api";
+import type { RoomSnapshot } from "@games/api";
 import { createStore } from "zustand/vanilla";
 
-type Command = { commandId: string; action: string; payload: Record<string, string> };
 type RoomEvent = { type: "event"; id: string; revision: number; kind: "host.changed"; hostId: string };
 type State = {
   status: "offline" | "live" | "denied";
@@ -15,10 +14,7 @@ type State = {
 };
 
 async function post(code: string, command: Command) {
-  const api = treaty<typeof app>(location.origin, { parseDate: false });
-  const { status, data } = await api.api.v1.rooms({ code }).actions.post(command, {
-    fetch: { signal: AbortSignal.timeout(10000) },
-  });
+  const { status, data } = await api().rooms({ code }).actions.post(command, timeout());
   return {
     status,
     revision: data && "revision" in data ? data.revision : undefined,
@@ -82,7 +78,7 @@ export function createRoomClient(code: string, onEvent?: (event: RoomEvent) => v
     if (!current || getState().status !== "live") return;
     const viewer = getState().snapshot?.viewerId;
     const request = ++refreshId;
-    const result = await io.post(code, { commandId: crypto.randomUUID(), action: "room.snapshot", payload: {} })
+    const result = await io.post(code, createCommand("room.snapshot"))
       .catch(() => undefined);
     if (request !== refreshId || viewer !== getState().snapshot?.viewerId) return;
     if (current !== socket && getState().status === "live") return;
@@ -171,7 +167,7 @@ export function createRoomClient(code: string, onEvent?: (event: RoomEvent) => v
 
   function send(viewerId: string, action: string, payload: Record<string, string>, isCurrent?: State["isCurrent"]) {
     if (getState().snapshot?.viewerId !== viewerId) return;
-    return submit({ action, payload: { ...payload }, commandId: crypto.randomUUID() }, isCurrent);
+    return submit(createCommand(action, payload), isCurrent);
   }
   return { store, start, send };
 }

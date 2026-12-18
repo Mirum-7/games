@@ -1,5 +1,4 @@
-import { treaty } from "@elysiajs/eden";
-import type { app } from "@games/api";
+import { api, createCommand, timeout } from "../api";
 
 export function pairingUrl(origin: string, code: string, token: string) {
   return origin + "/?room=" + encodeURIComponent(code) + "#pair=" + encodeURIComponent(token);
@@ -8,14 +7,13 @@ export function pairingUrl(origin: string, code: string, token: string) {
 type Action = "pairing.start" | "pairing.scan" | "pairing.status" | "pairing.confirm";
 
 export async function pair(code: string, action: Action, payload: Record<string, string>) {
-  const api = treaty<typeof app>(location.origin, { parseDate: false }).api.v1;
-  const timeout = () => ({ fetch: { signal: AbortSignal.timeout(10000) } });
+  const client = api();
   if (action === "pairing.scan") {
-    const session = await api.sessions.post(undefined, timeout());
+    const session = await client.sessions.post(undefined, timeout());
     if (!session.data?.ok) throw new Error("Session unavailable");
   }
-  const command = { commandId: crypto.randomUUID(), action, payload };
-  const post = () => api.rooms({ code }).actions.post(command, timeout());
+  const command = createCommand(action, payload);
+  const post = () => client.rooms({ code }).actions.post(command, timeout());
   let response = await post().catch(() => undefined);
   if (!response || response.status >= 500) response = await post();
   return pairingResponse(action, response.data, payload.requestId);
