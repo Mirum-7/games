@@ -28,7 +28,7 @@ function allowed(file: string, name: string, target: string) {
   const serverOnly = workspace === "apps/api" || (workspace !== "apps/web" && server.test(file));
   const internal = name.startsWith("@games/") ? name : local ? target : "";
   if (!serverOnly && (backend.test(name) || server.test(internal))) return false;
-  const sharedGameCode = game && !client.test(file);
+  const sharedGameCode = (game || workspace === "packages/sdk") && !client.test(file);
   if ((serverOnly || sharedGameCode) && (frontend.test(name) || client.test(internal))) return false;
   return name !== "@games/sdk/testing";
 }

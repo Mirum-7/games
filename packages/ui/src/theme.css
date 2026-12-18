@@ -1,0 +1,21 @@
+@import "@fontsource-variable/manrope";
+@source "./";
+@source "../../../games/*/src/client*.tsx";
+
+.igroteka {
+  --ink: #27211f;
+  --paper: #fffdf6;
+  --action: #ffcf50;
+  --mint: #80e1bd;
+  --edge: 2px solid var(--ink);
+  --lift: 4px 5px 0 var(--ink);
+  color: var(--ink);
+  background: #fff8e9 radial-gradient(#9b734420 1px, transparent 1px) 0 0 / 18px 18px;
+  font: 600 1rem/1.45 "Manrope Variable", sans-serif;
+  overflow-wrap: anywhere;
+}
+
+.igroteka :focus-visible {
+  outline: 3px solid #5533c1;
+  outline-offset: 5px;
+}

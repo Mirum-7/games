@@ -58,3 +58,10 @@ test("web uses Eden with type-only API imports", () => {
     export * from "@games/api";
   `)).toEqual(["@games/api", "@games/api"]);
 });
+
+test("the base and server SDK cannot re-export client dependencies", () => {
+  for (const file of ["packages/sdk/src/index.ts", "packages/sdk/src/server.ts"]) {
+    expect(forbiddenImports(file, 'export * from "react"; export * from "./client/ui"; export * from "@games/ui";'))
+      .toEqual(["react", "./client/ui", "@games/ui"]);
+  }
+});

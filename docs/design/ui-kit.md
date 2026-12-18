@@ -42,3 +42,20 @@ Workspace games and future external packages use the same public SDK exports. Av
 Use Storybook as the shared development catalog. Show interactive states, long Russian names and words, narrow screens, large displays and mixed component examples. Check keyboard navigation, focus, accessible labels and status cues independent of color. Animate rank changes with Anime.js. Show final scores immediately when reduced motion is enabled.
 
 Use a fixture game to verify both component substitution and complete UI opt-out. Once local Storybook exposes its component manifest through `@storybook/addon-mcp`, enable the project connector and verify that Codex can find a component and read its documentation. Keep Storybook and MCP private and optional at runtime.
+
+## Local catalog and imports
+
+Run `bun run --filter @games/ui storybook` from the repository root and open [Storybook](http://localhost:6006). The project MCP connector points to `http://localhost:6006/mcp`. Use `docs-list` to discover components and `docs-show` with `igroteka-button` to inspect the button variants. Stop the catalog with Ctrl+C. Vite and Storybook are development dependencies of the catalog only.
+
+The web shell imports `@games/ui/theme.css` after Tailwind and applies `igroteka` to the body. The shell can import components from `@games/ui`. Use `@games/sdk/ui` inside a game. Both entries share these implementations.
+
+| Component | Input |
+| --- | --- |
+| Button | Native button props and a primary, secondary or confirm variant |
+| Card | A themed container with standard div props |
+| Field | A visible label, native input props and optional error text |
+| Avatar | The stable avatar string from the room snapshot, alongside a visible name |
+| Timer | Elapsed seconds calculated by the caller |
+| Standings | Ordered players with id, avatar, name, rank and score |
+
+The fixture stories show a custom card with a local `--action` override and an entirely custom game view. Leave either one to check that the shell button uses its default color.

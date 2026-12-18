@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "@games/ui/theme.css";
 
 @theme {
   --color-background: #fff9e9;
