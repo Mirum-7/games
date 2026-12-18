@@ -34,7 +34,8 @@ Players talk around the same table or over an external voice call. Both scenario
 - Inspect the working tree and preserve changes made by others. Work on a short-lived task branch based on main, named `<type>/GAM-<id>-<short-description>`. Keep related work on the same branch.
 - The primary agent may create branches and local commits independently. Subagents commit only when explicitly assigned to do so. Review the staged diff, run relevant checks and commit only the intended files.
 - Use English Conventional Commits. Keep each commit focused on one logical change, including its tests and related task updates where appropriate. Use a scope and a `Refs: GAM-<id>` footer when applicable.
-- Obtain explicit user approval before merging into main, pushing changes or rewriting existing history. Approval for one operation does not authorize the others.
+- The primary agent may merge task branches into local `main` without further user approval once the required checks pass and required reviews are complete.
+- Obtain separate explicit user approval for pushing changes and for rewriting existing history.
 
 # Task management
 
