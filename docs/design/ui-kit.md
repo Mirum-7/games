@@ -47,7 +47,7 @@ Use a fixture game to verify both component substitution and complete UI opt-out
 
 Run `bun run --filter @games/ui storybook` from the repository root and open [Storybook](http://localhost:6006). The project MCP connector points to `http://localhost:6006/mcp`. Use `docs-list` to discover components and `docs-show` with `igroteka-button` to inspect the button variants. Stop the catalog with Ctrl+C. Vite and Storybook are development dependencies of the catalog only.
 
-The web shell imports `@games/ui/theme.css` after Tailwind and applies `igroteka` to the body. The shell can import components from `@games/ui`. Use `@games/sdk/ui` inside a game. Both entries share these implementations.
+The web shell imports `@games/ui/theme.css` after Tailwind and applies `igroteka` to the body. The shell can import components from `@games/ui`. Use `@games/sdk/ui` inside a game. The table lists the shared components exported through both entries. The web shell also uses the labeled Checkbox from `@games/ui` for boolean lobby settings.
 
 | Component | Input |
 | --- | --- |
@@ -59,3 +59,10 @@ The web shell imports `@games/ui/theme.css` after Tailwind and applies `igroteka
 | Standings | Ordered players with id, avatar, name, rank and score |
 
 The fixture stories show a custom card with a local `--action` override and an entirely custom game view. Leave either one to check that the shell button uses its default color.
+
+
+## Room lobby
+
+Keep readiness and start actions pinned below the scrollable content. The host can still withdraw readiness when everyone is ready. The compact game card shows current settings, with a read-only dialog for guests. Saving settings within the same game preserves readiness.
+
+Size the roster columns for the longest name and allow wrapping without truncation. Switch to rows when the wider cells no longer fit side by side. Show readiness on each avatar or beside each name in row mode, with an accessible text equivalent in both layouts.

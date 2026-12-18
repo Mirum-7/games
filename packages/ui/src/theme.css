@@ -19,3 +19,31 @@
   outline: 3px solid #5533c1;
   outline-offset: 5px;
 }
+
+.igroteka-checkbox {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  cursor: inherit;
+}
+@media (forced-colors: none) {
+  .igroteka-checkbox {
+    appearance: none;
+    display: grid;
+    place-items: center;
+    border: var(--edge);
+    border-radius: 7px;
+    background: var(--paper);
+    box-shadow: 2px 2px var(--ink);
+  }
+  .igroteka-checkbox:checked { background: var(--mint); }
+  .igroteka-checkbox:checked::before {
+    content: "";
+    width: 8px;
+    height: 14px;
+    border: solid var(--ink);
+    border-width: 0 3px 3px 0;
+    transform: translateY(-1px) rotate(45deg);
+  }
+  .igroteka-checkbox:disabled { box-shadow: none; opacity: .65; }
+}

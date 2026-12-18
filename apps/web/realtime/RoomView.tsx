@@ -44,13 +44,15 @@ export function RoomView({ code, mode, children, games = [] }: Props) {
   ) : null;
   return (
     <>
-      <p role="status">{offline ? "Нет связи. Данные могут устареть" : ""}</p>
+      <div className="room-notice">
+        <p role="status">{offline ? "Нет связи. Данные могут устареть" : ""}</p>
+        {error && <p role="alert">{error}</p>}
+        {retry && <Button disabled={offline} onClick={retry}>Повторить</Button>}
+      </div>
       <fieldset className="min-w-0" disabled={offline || !!pending} key={snapshot.viewerId}>
         {children ? children(snapshot, (action, payload) => client.send(snapshot.viewerId, action, payload), !!animateStandings, screen) : screen ??
           <ul>{snapshot.players.map(player => <li key={player.id}>{player.name}</li>)}</ul>}
       </fieldset>
-      {error && <p role="alert">{error}</p>}
-      {retry && <Button disabled={offline} onClick={retry}>Повторить</Button>}
     </>
   );
 }

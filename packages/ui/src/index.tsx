@@ -40,6 +40,15 @@ export function Field({ label, error, className, ...props }: ComponentProps<"inp
   </label>;
 }
 
+type CheckboxProps = Omit<ComponentProps<"input">, "type"> & { label: string };
+
+export function Checkbox({ label, className, ...props }: CheckboxProps) {
+  return <label className="flex min-h-11 cursor-pointer items-center gap-3 has-disabled:cursor-default">
+    <input {...props} type="checkbox" className={twMerge("igroteka-checkbox", className)} />
+    {label}
+  </label>;
+}
+
 function avatarTraits(avatar: string) {
   const slot = /^face-(\d+)$/.exec(avatar);
   if (slot) {

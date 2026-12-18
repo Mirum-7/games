@@ -34,3 +34,67 @@ main { width: min(1120px, 91%); margin: auto; padding-bottom: 48px; }
   .hero { align-items: stretch; padding-bottom: 10px; }
   .tile .cover { min-height: 90px; }
 }
+
+/* The bar stays in the document flow so even a wrapped action never covers the last row. */
+main:has(.lobby-shell) { padding-bottom: 0; }
+main:has(.lobby-shell) .room-notice { position: sticky; top: 0; z-index: 1; background: var(--paper); }
+.lobby-shell { display: flex; flex-direction: column; min-height: 100dvh; max-width: 1000px; margin: auto; }
+.lobby-bar {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  padding: 11px 0 calc(16px + env(safe-area-inset-bottom));
+  background: var(--paper);
+  isolation: isolate;
+}
+.lobby-bar::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: var(--paper); border-top: var(--edge);
+  width: 100vw; left: 50%; transform: translateX(-50%);
+}
+.lobby-game .cover { width: 32%; height: 84px; border: var(--edge); flex: none; }
+.players { container-type: inline-size; }
+.roster {
+  --cell: 5.375rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(var(--cell), 25% - 6px)), 1fr));
+  gap: 18px 8px;
+  padding: 18px 0 4px;
+}
+.roster.regular { --cell: 6.875rem; }
+.roster.medium { --cell: 8.75rem; }
+.roster.wide { --cell: 13.125rem; }
+.roster .person {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0;
+  text-align: center; font-size: .875rem; line-height: 1.35; font-weight: 800;
+}
+.roster .name { min-width: 0; max-width: 100%; }
+.roster .face { position: relative; flex: none; }
+.roster .face svg { width: 56px; height: auto; }
+.roster .face b {
+  position: absolute; right: -4px; bottom: -1px; display: grid; place-items: center;
+  width: 23px; height: 23px; border: var(--edge); border-radius: 50%; background: #ffe5a0;
+}
+.roster .state { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+.roster [data-ready=true] :is(.face b, .state) { background: var(--mint); }
+@container (width < 26.75rem) {
+  .roster.wide { --layout: row; row-gap: 10px; }
+}
+@container (width < 18rem) {
+  .roster.medium { --layout: row; row-gap: 10px; }
+}
+@container style(--layout: row) {
+  .roster .person { flex-direction: row; text-align: left; gap: 12px; }
+  .roster .person + .person { border-top: 1px dashed #d6cbb7; padding-top: 10px; }
+  .roster .face svg { width: 42px; }
+  .roster .face b { display: none; }
+  .roster .state {
+    margin-left: auto; position: static; clip-path: none; width: auto; height: auto;
+    flex: none; background: #ffe5a0; border-radius: 30px; padding: 5px 10px; font-size: .75rem;
+  }
+}
+@media (min-width: 768px) {
+  .roster .person { font-size: 1rem; }
+  .roster .face svg { width: 66px; }
+  .lobby-game .cover { height: 110px; }
+}
