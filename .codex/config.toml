@@ -1,0 +1,25 @@
+[mcp_servers.shadcn]
+command = "npx"
+args = ["-y", "shadcn@4.24.1", "mcp"]
+startup_timeout_sec = 90
+
+[mcp_servers.next-devtools]
+command = "npx"
+args = ["-y", "next-devtools-mcp@0.4.2"]
+startup_timeout_sec = 90
+
+[mcp_servers.context7]
+command = "npx"
+args = ["-y", "@upstash/context7-mcp@4.9.14"]
+startup_timeout_sec = 90
+
+[mcp_servers.playwright]
+command = "npx"
+args = ["-y", "@playwright/mcp@0.0.88", "--isolated", "--headless"]
+disabled_tools = ["browser_run_code_unsafe"]
+startup_timeout_sec = 90
+
+# Enable after setting up and verifying the local Storybook server.
+[mcp_servers.storybook]
+url = "http://localhost:6006/mcp"
+enabled = false
