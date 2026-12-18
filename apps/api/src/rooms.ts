@@ -31,7 +31,7 @@ export async function createRoom(tx: Tx, session: Session, payload: Payload) {
   return tx.room.create({ data: {
     code, hostId,
     members: { create: {
-      id: hostId, identityId: session.guestId, name: nameOf(payload), seated: mode === "PLAYER",
+      id: hostId, identityId: session.guestId, name: nameOf(payload), seated: mode === "PLAYER", avatar: "face-0",
     } },
     devices: { create: { sessionId: session.id, memberId: hostId, mode } },
   } });
@@ -59,8 +59,10 @@ export async function join(tx: Tx, room: Room, session: Session, payload: Payloa
       data: { seated: true, departed: false },
     });
   } else {
+    // Joins hold the room lock. Departed members keep their slot until room deletion.
+    const slot = await tx.roomMember.count({ where: { roomId } });
     const member = await tx.roomMember.create({ data: {
-      roomId, identityId: session.guestId, name: nameOf(payload), seated: true,
+      roomId, identityId: session.guestId, name: nameOf(payload), seated: true, avatar: `face-${slot}`,
     } });
     await tx.roomDevice.create({ data: { roomId, sessionId, mode, memberId: member.id } });
   }

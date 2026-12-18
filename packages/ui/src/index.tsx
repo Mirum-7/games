@@ -40,17 +40,34 @@ export function Field({ label, error, className, ...props }: ComponentProps<"inp
   </label>;
 }
 
-/** Decorative avatar keyed by the stable public avatar value. Pair with a visible name. */
-export function Avatar({ avatar }: { avatar: string }) {
+function avatarTraits(avatar: string) {
+  const slot = /^face-(\d+)$/.exec(avatar);
+  if (slot) {
+    const index = Number(slot[1]);
+    const color = index % 6;
+    const expression = (color + Math.floor(index / 6)) % 4;
+    return { color, group: Math.floor(index / 24), closedEyes: expression < 2, smile: expression % 2 === 0 };
+  }
+  // Keep the original appearance for rooms created before palette assignment.
   let seed = 0;
   for (const char of avatar) seed = (seed * 31 + char.charCodeAt(0)) >>> 0;
+  return { color: seed % 6, group: 0, closedEyes: seed % 5 < 2, smile: seed % 7 < 3 };
+}
+
+/** Decorative avatar keyed by the stable public avatar value. Pair with a visible name. */
+export function Avatar({ avatar }: { avatar: string }) {
+  const { color, group, closedEyes, smile } = avatarTraits(avatar);
   const colors = ["#ffcf50", "#ffa8c7", "#80e1bd", "#c6b4ff", "#ffad84", "#95cfff"];
   return <svg viewBox="-40 -40 80 80" aria-hidden="true" width="48" height="48" className="shrink-0">
-    <g transform={`rotate(${seed % 2 ? 7 : -7})`} stroke="currentColor" strokeWidth="3.5" strokeLinecap="round">
-      <rect x="-32" y="-32" width="64" height="64" rx={[15, 24, 32][seed % 3]} fill={colors[seed % 6]} />
-      <path d={seed % 5 < 2 ? "M-14 -4q4 -7 8 0 M6 -4q4 -7 8 0" : "M-9 -6v4 M9 -6v4"} fill="none" />
-      <path d={seed % 7 < 3 ? "M-6 6Q0 14 6 6" : "M-8 5Q0 7 8 5Q0 23 -8 5Z"} fill="currentColor" />
+    <g transform={`rotate(${color % 2 ? 7 : -7})`} stroke="currentColor" strokeWidth="3.5" strokeLinecap="round">
+      <rect x="-32" y="-32" width="64" height="64" rx={[15, 24, 32][color % 3]} fill={colors[color]} />
+      <path d={closedEyes ? "M-14 -4q4 -7 8 0 M6 -4q4 -7 8 0" : "M-9 -6v4 M9 -6v4"} fill="none" />
+      <path d={smile ? "M-6 6Q0 14 6 6" : "M-8 5Q0 7 8 5Q0 23 -8 5Z"} fill="currentColor" />
     </g>
+    {group > 0 && <g>
+      <circle cx="24" cy="24" r="15" fill="currentColor" />
+      <text x="24" y="30" textAnchor="middle" fill="white" fontSize="18">{group + 1}</text>
+    </g>}
   </svg>;
 }
 

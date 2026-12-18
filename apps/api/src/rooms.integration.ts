@@ -96,7 +96,9 @@ test("waiting players compete for one seat while displays and reconnects bypass 
   expect((await phone.join(code, "Host")).status).toBe(409);
   expect((await success(await players[0].join(code, "Guest 0"))).memberId).toBe(roster[0]);
   await success(await (await device(app)).join(code, "Screen", "DISPLAY"));
-  expect(await db.roomMember.count({ where: { roomId, seated: true } })).toBe(12);
+  const seats = await db.roomMember.findMany({ where: { roomId, seated: true } });
+  expect(seats).toHaveLength(12);
+  expect(new Set(seats.map(member => member.avatar)).size).toBe(12);
   expect(await db.matchPlayer.count({ where: { matchId: match.id } })).toBe(11);
 });
 
@@ -114,6 +116,8 @@ test("host transfer cancels pairing and a former host display cannot remove its 
   }
   await success(await display.act(code, "pairing.confirm", await scan()));
   expect((await success(await phone.join(code, "Host"))).memberId).toBe(memberId);
+  const { players } = await success(await phone.act(code, "room.info", {}));
+  const initialAvatar = players.find((player: { id: string }) => player.id === memberId).avatar;
   expect((await display.act(code, "room.leave", { hostEpoch: "0", target })).status).toBe(403);
   const pending = await success(await display.act(code, "pairing.start", {}));
   const other = await device(app);
@@ -126,6 +130,7 @@ test("host transfer cancels pairing and a former host display cannot remove its 
   const info = await success(await phone.act(code, "room.info", {}));
   expect(info.hostId).toBe(memberId);
   expect(info.players).toHaveLength(1);
+  expect(info.players[0].avatar).toBe(initialAvatar);
   await success(await phone.act(code, "room.leave", { hostEpoch: "2" }));
   expect((await next.join(code, "Next")).ok).toBeFalse();
 });
