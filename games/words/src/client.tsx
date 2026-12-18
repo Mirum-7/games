@@ -113,4 +113,8 @@ function Screen() {
   </section>;
 }
 
+export function assignmentVersion(view: unknown) {
+  return (view as View | undefined)?.assignment?.version;
+}
+
 export const client = { manifest, Screen } satisfies ClientGame;

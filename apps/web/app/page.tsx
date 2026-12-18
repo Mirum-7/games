@@ -7,7 +7,7 @@ import { treaty } from "@elysiajs/eden";
 import type { app } from "@games/api";
 import type { Manifest } from "@games/sdk";
 import { Button, Card, Field } from "@games/ui";
-import { client as words, WordsRoom } from "@games/words/client";
+import { assignmentVersion, client as words, WordsRoom } from "@games/words/client";
 import { Entry, resume } from "../entry";
 import { PhonePairing } from "../pairing";
 import { ModeConflict, RoomView } from "../realtime/RoomView";
@@ -90,7 +90,7 @@ function Room({ code, display }: { code: string; display: boolean }) {
   if (binding === "failed") return <><Header /><Button onClick={() => location.reload()}>Повторить подключение</Button></>;
   if (!binding) return <><Header /><Entry mode={mode} code={code} onEntered={display ? enteredDisplay : entered} onCancel={home} /></>;
   if (binding !== mode) return <ModeConflict />;
-  return <RoomView code={code} mode={mode} games={[words]}>
+  return <RoomView code={code} mode={mode} games={[words]} actionVersion={assignmentVersion}>
     {(room, send, animate, screen) => <Lobby animate={animate} code={code} room={room} send={send}>
       <WordsRoom value={{
         serverTime: room.serverTime,

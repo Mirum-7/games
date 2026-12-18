@@ -11,6 +11,7 @@ type State = {
   pending?: Command;
   error?: string;
   retry?: () => void;
+  isCurrent?: (snapshot: RoomSnapshot) => boolean;
 };
 
 async function post(code: string, command: Command) {
@@ -60,13 +61,15 @@ export function createRoomClient(code: string, onEvent?: (event: RoomEvent) => v
   }
 
   function accept(snapshot: RoomSnapshot) {
-    const current = getState().snapshot;
+    const { snapshot: current, isCurrent } = getState();
     if (current && current.roomId === snapshot.roomId && current.revision > snapshot.revision) return;
     attempts = 0;
     const changed = current?.viewerId !== snapshot.viewerId || current?.roomId !== snapshot.roomId;
     const animateStandings = getState().status === "live" && current?.phase === "RESULTS" &&
       snapshot.phase === "STANDINGS" && current.roomId === snapshot.roomId && current.match?.id === snapshot.match?.id;
+    const obsolete = isCurrent && !isCurrent(snapshot);
     setState({ ...(changed ? {} : getState()), status: "live", snapshot,
+      ...(obsolete ? { pending: undefined, retry: undefined, isCurrent: undefined, error: undefined } : {}),
       ...(animateStandings ? { animateStandings: true } : {}),
     }, true);
     clearTimeout(timer);
@@ -112,14 +115,17 @@ export function createRoomClient(code: string, onEvent?: (event: RoomEvent) => v
     };
   }
 
-  async function submit(command: Command) {
+  async function submit(command: Command, isCurrent?: State["isCurrent"]) {
     const { snapshot, status, pending } = getState();
-    if (!snapshot || status !== "live" || pending || !snapshot.actions.includes(command.action)) return;
-    setState({ pending: command, error: undefined, retry: undefined });
+    if (!snapshot || status !== "live" || pending || (isCurrent && !isCurrent(snapshot)) || !snapshot.actions.includes(command.action)) return;
+    setState({
+      pending: command, error: undefined, retry: undefined,
+      isCurrent,
+    });
     const current = socket;
     const result = await io.post(code, command).catch(() => undefined);
     if (getState().pending !== command) return;
-    setState({ pending: undefined });
+    setState({ pending: undefined, isCurrent: undefined });
     if (current !== socket && getState().status === "live") return;
     if (result?.status === 403) {
       // A forbidden action need not mean the viewer lost room access.
@@ -128,11 +134,12 @@ export function createRoomClient(code: string, onEvent?: (event: RoomEvent) => v
     } else if (result?.status === 401 || result?.status === 410) {
       disconnect(true);
     } else if (current !== socket || !result || result.status >= 429) {
+      const retry = () => {
+        if (getState().retry === retry) void submit(command, isCurrent);
+      };
       setState({
-        error: "Не удалось подтвердить действие",
-        retry: () => {
-          if (getState().snapshot?.viewerId === snapshot.viewerId) void submit(command);
-        },
+        error: "Не удалось подтвердить действие", retry,
+        isCurrent,
       });
       void refresh();
     } else if (result.revision === undefined) {
@@ -162,9 +169,9 @@ export function createRoomClient(code: string, onEvent?: (event: RoomEvent) => v
     };
   }
 
-  function send(viewerId: string, action: string, payload: Record<string, string>) {
+  function send(viewerId: string, action: string, payload: Record<string, string>, isCurrent?: State["isCurrent"]) {
     if (getState().snapshot?.viewerId !== viewerId) return;
-    return submit({ action, payload: { ...payload }, commandId: crypto.randomUUID() });
+    return submit({ action, payload: { ...payload }, commandId: crypto.randomUUID() }, isCurrent);
   }
   return { store, start, send };
 }

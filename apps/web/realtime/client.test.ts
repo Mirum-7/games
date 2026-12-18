@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import type { RoomSnapshot } from "@games/api";
+import { assignmentVersion } from "@games/words/client";
 import { createRoomClient } from "./client";
 
 const snapshot: RoomSnapshot = {
@@ -146,6 +147,45 @@ test("animate a live results transition but skip missed gains on reconnect", () 
       expect(!!c.state().animateStandings).toBe(!reconnect);
       c.receive({ ...snapshot, phase: "FINALE", viewerId: "finale" });
       expect(c.state().animateStandings).toBeUndefined();
+    } finally { c.stop(); }
+  }
+});
+
+test("only a changed assignment invalidates a failed Words submission, even before the failure arrives", async () => {
+  for (const late of [false, true]) {
+    const response = Promise.withResolvers<{ status: number }>();
+    let submissions = 0;
+    const frame = (revision: number, version: string) => ({
+      ...snapshot, revision, actions: ["match.act"],
+      match: { gameId: "words", id: "m", roundId: "setup", view: { assignment: { version } } },
+    });
+    const c = setup(async (_, command) => {
+      if (command.action === "room.snapshot") return { status: 200, snapshot };
+      submissions++;
+      return response.promise;
+    });
+    try {
+      c.receive(frame(4, "1"));
+      const send = () => c.send("first", "match.act", {
+        matchId: "m", roundId: "setup", name: "words.submit", input: '{"version":"1","word":"ice"}',
+      }, next => assignmentVersion(next.match?.view) === "1");
+      const request = send();
+      if (late) c.receive(frame(6, "2"));
+      response.resolve({ status: 503 });
+      await request;
+      const retry = c.state().retry;
+      if (!late) {
+        c.receive(frame(5, "1"));
+        expect(retry).toBeFunction();
+        expect(c.state().retry).toBe(retry);
+        c.receive(frame(6, "2"));
+        retry!();
+      }
+      expect(c.state().retry).toBeUndefined();
+      expect(c.state().error).toBeUndefined();
+      expect(c.state().pending).toBeUndefined();
+      await send();
+      expect(submissions).toBe(1);
     } finally { c.stop(); }
   }
 });
