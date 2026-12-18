@@ -1,0 +1,10 @@
+pre-commit:
+  commands:
+    whitespace:
+      # Backlog.md may append an empty line to generated drafts.
+      run: git -c core.whitespace=-blank-at-eof diff --cached --check
+
+commit-msg:
+  commands:
+    conventional-header:
+      run: bun scripts/commit-message.ts "{1}"

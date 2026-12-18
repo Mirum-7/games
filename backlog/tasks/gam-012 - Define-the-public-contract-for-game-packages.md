@@ -4,7 +4,7 @@ title: Define the public contract for game packages
 status: Backlog
 assignee: []
 created_date: '2026-12-18T12:56:29Z'
-updated_date: '2026-12-18T13:40:55Z'
+updated_date: '2026-12-18T14:10:07Z'
 labels:
   - sdk
 milestone: m-3
@@ -23,3 +23,9 @@ Specify server and client entry points, lifecycle, state projections, and versio
 <!-- AC:BEGIN -->
 - [ ] #1 A sample module connects through the registry without importing platform code or Prisma.
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+When defining SDK entry points, verify that server consumers cannot pull in React through a shared re-export. Extend the workspace boundary checks for the chosen SDK layout.
+<!-- SECTION:NOTES:END -->

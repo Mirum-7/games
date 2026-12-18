@@ -2,7 +2,29 @@
 
 A group of friends shares one room for a game night. Everyone plays on their own device and talks at the table or on a voice call. An optional screen shows public progress. **Words** is the first playable game planned for release.
 
-This repository contains the design, prototypes and backlog. Application development has not started. The documents describe target behavior. The [interactive prototype](docs/design/igroteka/evening.html) runs locally in a browser with sample players and simulated actions.
+The workspace currently builds a placeholder page and an API health endpoint. The documents describe target behavior. The [interactive prototype](docs/design/igroteka/evening.html) runs locally in a browser with sample players and simulated actions.
+
+## Local development
+
+Use Bun 1.4.2 and Node.js 22.23.0. From the repository root, run:
+
+```sh
+bun install --frozen-lockfile
+bun run check
+```
+
+Installation sets up Lefthook in a Git checkout. Commits check staged whitespace and the Conventional Commit header. Run the full check before review or in CI. It runs `bun run lint`, `bun run typecheck`, `bun run test` and `bun run build` in order. The build generates the Prisma client and produces `apps/api/dist/index.js` and `apps/web/.next`. No database or credentials are needed for these checks. The PostgreSQL schema has no application models yet. See [.env.example](.env.example) for the connection variable.
+
+Run either service in its own terminal. Stop it with Ctrl+C.
+
+| Command | Local URL |
+| --- | --- |
+| `bun run --filter @games/web dev` | [Next.js](http://localhost:3000) |
+| `bun run --filter @games/api dev` | [Elysia health](http://localhost:3001/api/health) |
+
+Use `apps/` for applications, `packages/` for shared packages and `games/` for game modules. Name workspaces under `@games/`. Put private game code in `server/` or `server.ts` and browser code in `client/` or `client.tsx`. Keep shared modules independent of both entries. Lint checks statically identifiable imports against the [SDK boundaries](docs/architecture/game-sdk.md). Use literal module paths so the checks can resolve them.
+
+Tailwind and the shadcn CLI configuration live in `apps/web`. Shared UI components are planned separately.
 
 ## Start here
 
