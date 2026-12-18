@@ -36,6 +36,7 @@ Read the [MVP specification](docs/superpowers/specs/2026-12-18-mvp-design.md) fo
 | --- | --- |
 | Who can join, host, reconnect or leave? | [Rooms, permissions and storage](docs/architecture/rooms.md) |
 | What happens when two devices act at once? | [Commands and live updates](docs/architecture/realtime.md) |
+| Which frontend tools handle requests, state and UI? | [MVP frontend stack](docs/architecture/frontend.md) |
 | What must a new game provide? | [Game SDK](docs/architecture/game-sdk.md) |
 | How do assignments, guesses and departures work? | [Words](docs/games/words.md) |
 | What score does a late arrival start with? | [Game night standings](docs/game-night.md) |

@@ -4,13 +4,15 @@ title: Build the lobby and waiting room
 status: Backlog
 assignee: []
 created_date: '2026-12-18T12:56:29Z'
-updated_date: '2026-12-18T13:58:38Z'
+updated_date: '2026-12-18T14:52:32Z'
 labels:
   - frontend
 milestone: m-4
 dependencies:
   - GAM-013
   - GAM-025
+documentation:
+  - docs/architecture/frontend.md
 ordinal: 15000
 ---
 

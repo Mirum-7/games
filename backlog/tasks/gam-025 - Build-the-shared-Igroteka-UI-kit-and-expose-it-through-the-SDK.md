@@ -4,7 +4,7 @@ title: Build the shared Igroteka UI kit and expose it through the SDK
 status: Backlog
 assignee: []
 created_date: '2026-12-18T13:34:53Z'
-updated_date: '2026-12-18T13:41:45Z'
+updated_date: '2026-12-18T14:52:32Z'
 labels:
   - frontend
   - sdk
@@ -13,6 +13,8 @@ milestone: m-3
 dependencies:
   - GAM-012
   - GAM-023
+documentation:
+  - docs/architecture/frontend.md
 ordinal: 25000
 ---
 
