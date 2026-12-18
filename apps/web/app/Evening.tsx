@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { RoomSnapshot } from "@games/api";
-import { Avatar, Button, Card, Standings } from "@games/ui";
+import { Avatar, Button, Card, Standings, Timer } from "@games/ui";
 import { rank } from "./rank";
 
 type Props = { animate: boolean; room: RoomSnapshot; present: (phase: RoomSnapshot["phase"]) => void };
@@ -64,6 +64,7 @@ export function Evening({ room, present, animate }: Props) {
         return player && <div key={player.id} className="flex items-center gap-2 text-lg">
           {row.place && <span>{row.place}</span>}<Avatar avatar={player.avatar} />
           <strong className="min-w-0 grow">{player.name}</strong>
+          {row.durationMs !== null && <Timer seconds={row.durationMs / 1000} />}
           <b>+{Math.round(row.points ?? 0)}</b>
         </div>;
       }) : <p>Нет начислений</p> : <Board totals={totals} animate={animate} room={room} />}

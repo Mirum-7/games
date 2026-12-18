@@ -281,7 +281,7 @@ test("live snapshots isolate viewers, expire sessions and recover the authorized
     const guest = watch(player);
     const screen = watch(display);
     await Promise.all([owner, guest, screen].map(view => view.waitFor(1)));
-    expect(owner.frames[0]).toMatchObject({ actions: ["host.transfer", "room.leave"] });
+    expect(owner.frames[0]).toMatchObject({ actions: ["room.configure", "host.transfer", "room.leave"] });
     expect(guest.frames[0]).toMatchObject({ memberId, mode: "PLAYER" });
     expect(screen.frames[0]).toMatchObject({ actions: [], mode: "DISPLAY", memberId: null });
     await db.session.update({
@@ -291,7 +291,7 @@ test("live snapshots isolate viewers, expire sessions and recover the authorized
     expect(await screen.closed).toBe(1008);
     expect(screen.frames).toHaveLength(1);
     await guest.waitFor(3);
-    expect(guest.frames[1]).toMatchObject({ hostId: memberId, revision: ack.revision, actions: ["host.transfer", "room.leave"] });
+    expect(guest.frames[1]).toMatchObject({ hostId: memberId, revision: ack.revision, actions: ["room.configure", "host.transfer", "room.leave"] });
     expect(guest.frames[2]).toMatchObject({ type: "event", kind: "host.changed", revision: ack.revision });
     const fresh = watch(player);
     await fresh.waitFor(1);
@@ -304,4 +304,52 @@ test("live snapshots isolate viewers, expire sessions and recover the authorized
     for (const socket of sockets) socket.close();
     await app.stop(true);
   }
+});
+
+test("Words rejects late input after a departure and keeps replacement words private", async () => {
+  const api = createApp(db, origin);
+  const host = await device(api);
+  const { code } = await success(await host.create("PLAYER"));
+  const guests = await Promise.all(["Ada", "Bo", "Cy"].map(async name => {
+    const phone = await device(api);
+    const { memberId } = await success(await phone.join(code, name));
+    return { phone, memberId };
+  }));
+  const screen = await device(api);
+  await success(await screen.join(code, "", "DISPLAY"));
+  const snapshot = async (phone = host) => (await success(await phone.act(code, "room.snapshot", {}))).snapshot;
+  const hostEpoch = "0";
+  await success(await host.act(code, "room.configure", {
+    lobbyId: (await snapshot()).lobbyId, hostEpoch, gameId: "words", settings: '{"hiddenRecipients":false}',
+  }));
+  const { lobbyId } = await snapshot();
+  for (const phone of [host, ...guests.map(g => g.phone)]) {
+    await success(await phone.act(code, "room.ready", { lobbyId, ready: "true" }));
+  }
+  await success(await host.act(code, "match.start", { lobbyId, hostEpoch }));
+  const { match } = await snapshot();
+  const { recipient, version } = match.view.assignment;
+  const submit = (phone: typeof host, version: string, word: string) => phone.act(code, "match.act", {
+    matchId: match.id, roundId: match.roundId, name: "words.submit", input: JSON.stringify({ version, word }),
+  });
+  const departed = guests.find(g => g.memberId === recipient)!.phone;
+  await success(await departed.act(code, "match.leave", { matchId: match.id }));
+  expect((await submit(host, version, "obsolete")).status).toBe(409);
+  const replacement = (await snapshot()).match.view.assignment;
+  expect(replacement.recipient).not.toBe(recipient);
+  await success(await submit(host, replacement.version, "replacement-secret"));
+  for (const { phone } of guests) {
+    if (phone !== departed) await success(await submit(phone, (await snapshot(phone)).match.view.assignment.version, "other-secret"));
+  }
+  const target = guests.find(g => g.memberId === replacement.recipient)!.phone;
+  expect(JSON.stringify(await snapshot(target))).not.toContain("replacement-secret");
+  expect(JSON.stringify(await snapshot())).toContain("replacement-secret");
+  for (const viewer of [departed, screen]) expect(JSON.stringify(await snapshot(viewer))).not.toContain("-secret");
+  await success(await host.act(code, "match.finish", {
+    matchId: match.id, roundId: (await snapshot()).match.roundId, hostEpoch,
+  }));
+  const result = await snapshot(screen);
+  expect(result.match.results).toHaveLength(3);
+  expect(JSON.stringify(result.match.view)).toContain("replacement-secret");
+  expect(JSON.stringify(result.match.view)).not.toContain("obsolete");
 });

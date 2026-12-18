@@ -1,3 +1,4 @@
+import { words } from "@games/words/server";
 import { isDeepStrictEqual } from "node:util";
 import { can } from "@games/permissions";
 import { Registry, type Context, type Transition } from "@games/sdk/server";
@@ -6,7 +7,7 @@ import type { Room } from "../generated/prisma/client";
 import { type access, type db, Denied, lockRoom, type Tx } from "./store";
 import type { Command } from "./pairing";
 
-export const games = new Registry([]);
+export const games = new Registry([words]);
 type Actor = Awaited<ReturnType<typeof access>>;
 
 function parse(value: string): Data {

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { Avatar, Button, Card, Standings } from "@games/ui";
 import type { Manifest } from "@games/sdk";
@@ -14,6 +14,7 @@ type Props = {
   code: string;
   room: RoomSnapshot;
   animate: boolean;
+  children: ReactNode;
   send: (action: string, payload: Record<string, string>) => void;
 };
 
@@ -90,6 +91,17 @@ function GameChoice({ room, send }: Pick<Props, "room" | "send">) {
       <h3 className="text-2xl font-extrabold">{game.title}</h3>
       <p>{game.players.min}–{game.players.max} игроков</p>
       <button className="link justify-self-start" onClick={() => setDetail(game)}>Правила</button>
+      {Object.entries(game.settings).map(([key, spec]) => {
+        const settings = room.settings;
+        if (typeof spec.default !== "boolean" || !settings || typeof settings !== "object" || Array.isArray(settings)) return null;
+        return <label key={key} className="flex min-h-11 items-center gap-3">
+          <input type="checkbox" className="size-5" checked={settings[key] === true} disabled={!configure}
+            onChange={event => send("room.configure", {
+              lobbyId, hostEpoch, gameId: game.id, settings: JSON.stringify({ ...settings, [key]: event.target.checked }),
+            })} />
+          {spec.label}
+        </label>;
+      })}
       {actions.includes("room.ready") && <Button variant={ready ? "confirm" : "primary"}
         aria-pressed={ready} onClick={() => send("room.ready", { lobbyId, ready: String(!ready) })}>
         {ready ? "✓ Готов · отменить" : "Я готов"}</Button>}
@@ -108,9 +120,10 @@ function GameChoice({ room, send }: Pick<Props, "room" | "send">) {
   </Card>;
 }
 
-export function Lobby({ code, room, send, animate }: Props) {
+export function Lobby({ code, room, send, animate, children }: Props) {
   const [dialog, open] = useState<"seat" | "pair" | "controls">();
   const close = () => open(undefined);
+  const [confirmFinish, setConfirmFinish] = useState(false);
   const { actions, players, memberId, hostEpoch, match, phase, standings } = room;
   const live = match?.status === "LIVE";
   const successors = players.filter(p => p.id !== room.hostId);
@@ -130,16 +143,29 @@ export function Lobby({ code, room, send, animate }: Props) {
       {unseated && <Button onClick={() => open("seat")}>Занять место</Button>}
       <Button variant="secondary" className="px-3" onClick={() => open("controls")}>Комната {code}</Button>
     </Header>
-    {live ? <Card className="grid gap-3">
-      <h1 className="text-2xl font-extrabold">{room.catalog.find(g => g.id === match.gameId)?.title}</h1>
-      {room.mode === "DISPLAY" ? <p>Общий экран</p> : !actions.includes("match.leave") ?
-        <p>Игра уже идёт. Вы сможете играть со следующей партии.</p> : <p>Игра идёт</p>}
-      {/^\d{1,5}$/.test(match.roundId) && <p>Раунд {match.roundId}</p>}
-      {actions.includes("match.finish") && <Button onClick={() => send("match.finish", {
-        matchId: match.id, roundId: match.roundId,
-      })}>Завершить партию</Button>}
-      {actions.includes("match.leave") && <button className="link" onClick={() => send("match.leave", { matchId: match.id })}>Покинуть партию</button>}
-    </Card> : phase !== "LOBBY" ? <Evening animate={animate} room={room} present={present} /> :
+    {live ? <div className="grid gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-extrabold">{room.catalog.find(g => g.id === match.gameId)?.title}</h1>
+        {room.mode === "DISPLAY" ? <p>Общий экран</p> : !actions.includes("match.leave") &&
+          <p>Игра уже идёт. Вы сможете играть со следующей партии.</p>}
+      </div>
+      {children}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        {actions.includes("match.finish") && <Button variant="secondary" onClick={() => setConfirmFinish(true)}>
+          Завершить партию</Button>}
+        {confirmFinish && <Modal title="Завершить партию?" close={() => setConfirmFinish(false)}>
+          <p className="mb-4">Угадавшие сохранят очки. Остальные получат 0.</p>
+          <Button onClick={() => {
+            setConfirmFinish(false);
+            send("match.finish", { matchId: match.id, roundId: match.roundId, hostEpoch });
+          }}>Завершить партию</Button>
+        </Modal>}
+        {actions.includes("match.leave") && <button className="link" onClick={() => send("match.leave", { matchId: match.id })}>Покинуть партию</button>}
+      </div>
+    </div> : phase !== "LOBBY" ? <div className="grid gap-5">
+      <Evening animate={animate} room={room} present={present} />
+      {phase === "RESULTS" && children}
+    </div> :
       <div className="grid items-start gap-5 md:grid-cols-[1.15fr_1fr]">
         <Invitation code={code} />
         <Players room={room} />

@@ -6,7 +6,7 @@ Words is a competitive guessing game for 3–12 players. Everyone contributes on
 
 Shuffle the players into one directed cycle. In a cycle of Alex → Sam → Jo → Alex, Alex writes for Sam, Sam writes for Jo, and Jo writes for Alex. No one writes for themselves, each player receives one word, and no separate groups form.
 
-Each author sees the recipient by default. If the host enables hidden recipients, withhold the recipient's name and identifier from the author during setup. Each player submits a word. Once every assignment has a word, lock the assignments and the scoring roster, then start the elapsed clock. The cycle has no role in turn order.
+Each author sees the recipient by default. If the host enables hidden recipients, withhold the recipient's name and identifier from the author during setup. Each player submits a nonblank word of up to 80 UTF-16 code units after trimming. Once every assignment has a word, lock the assignments and the scoring roster, then start the elapsed clock. The cycle has no role in turn order.
 
 ## Play and visibility
 
