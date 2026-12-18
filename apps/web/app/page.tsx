@@ -34,7 +34,12 @@ function Home() {
       <Card className="hero">
         <h1>Игры для<br />своих</h1>
         <p>Выберите игру, соберите друзей и начинайте вечер.</p>
-        <Button className="bg-[var(--ink)] text-white" onClick={() => setDialog("create")}>＋ Создать комнату</Button>
+        <Button className="gap-2 bg-[var(--ink)] text-white" onClick={() => setDialog("create")}>
+          <svg aria-hidden className="shrink-0" width="18" height="18" viewBox="0 0 18 18">
+            <path d="M3 9h12M9 3v12" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+          </svg>
+          Создать комнату
+        </Button>
         <button className="link" onClick={() => setDialog("display")}>Общий экран</button>
       </Card>
       <section>

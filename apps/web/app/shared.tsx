@@ -29,7 +29,11 @@ export function Modal({ title, children, close, form }: { form?: boolean; title:
     className="m-auto w-[min(94vw,460px)] rounded-3xl border-2 bg-[var(--paper)] p-5 text-inherit backdrop:bg-black/50">
     {!form && <div className="mb-4 flex items-center justify-between gap-3">
       <h2 className="text-xl font-extrabold">{title}</h2>
-      <button type="button" className="size-11 cursor-pointer text-3xl" aria-label="Закрыть" onClick={dismiss}>×</button>
+      <button type="button" className="grid size-11 shrink-0 cursor-pointer place-items-center" aria-label="Закрыть" onClick={dismiss}>
+        <svg aria-hidden width="20" height="20" viewBox="0 0 20 20">
+          <path d="M4 4l12 12M16 4 4 16" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+        </svg>
+      </button>
     </div>}
     {children}
   </dialog>;
