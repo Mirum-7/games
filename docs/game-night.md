@@ -28,7 +28,7 @@ Apply each match result once. Persist the awards and updated totals together wit
 
 Show the match results first. Animate the gains and rank changes on player devices and the optional display. Show the final standings immediately when motion is disabled. The host can return to the lobby or end the evening with a short podium and the complete standings.
 
-**Proposed defaults** — Keep fractional awards through aggregation and round only for display. Compare underlying scores for ranking. Equal totals share a rank, including first place.
+Keep fractional awards through aggregation and round only for display. Compare underlying scores for ranking. Equal totals share a rank, including first place.
 
 ## Playing again
 

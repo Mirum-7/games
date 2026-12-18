@@ -102,12 +102,8 @@ export async function control(tx: Tx, room: Room, actor: Awaited<ReturnType<type
         await tx.room.update({ where: { id: roomId }, data: { closed: true } });
       }
     }
-    await tx.matchPlayer.updateMany({
-      where: { roomId, memberId, leftAt: null, match: { status: "LIVE" } },
-      data: { leftAt: new Date() },
-    });
     await tx.roomMember.update({
-      where: { roomId_id: { roomId, id: memberId } }, data: { departed: true, seated: false },
+      where: { roomId_id: { roomId, id: memberId } }, data: { departed: true, seated: false, ready: false },
     });
   } else throw new Denied();
 }

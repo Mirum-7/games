@@ -21,7 +21,7 @@ A room lasts for one evening and has one host. It can contain many completed mat
 | Finished or cancelled | Persist any earned results once. Return to the same lobby for another game. Include waiting players in the next readiness check. |
 | End of evening | Show [final standings](../game-night.md). A finished match and the end of the evening are separate actions. |
 
-**Proposed defaults** — Require readiness from all seated players, including a playing host. Clear readiness on a game or material settings change and on return to the lobby. A display-only host never counts toward the minimum.
+Require readiness from all seated players, including a playing host. Clear readiness on a game or material settings change and on return to the lobby. A display-only host never counts toward the minimum.
 
 ## Room capacity
 

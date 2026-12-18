@@ -1,3 +1,4 @@
+import { games, play } from "./matches";
 import { snapshot } from "./snapshots";
 import { pair, type Command } from "./pairing";
 import { access, authenticate, db, Denied, lockRoom, sign } from "./store";
@@ -5,7 +6,7 @@ import { checkPassword, control, createRoom, join } from "./rooms";
 import type { Presence } from "./presence";
 
 export function execute(client: typeof db, code: string | null, secret: string, command: Command,
-  presence: Presence, password?: string, publish?: (code: string) => void) {
+  presence: Presence, password?: string, publish?: (code: string) => void, registry = games) {
   const { action, commandId, payload } = command;
   const creating = code === null;
   if (creating !== (action === "room.create")) throw new Denied(422);
@@ -46,7 +47,7 @@ export function execute(client: typeof db, code: string | null, secret: string, 
       const actor = await access(tx, room, session.id);
       const { device } = actor;
       presence.seen(room.id, session.id);
-      if (action === "room.snapshot") return { ...ack, snapshot: await snapshot(tx, room, actor) };
+      if (action === "room.snapshot") return { ...ack, snapshot: await snapshot(tx, room, actor, registry) };
       if (action === "room.info") {
         const players = await tx.roomMember.findMany({
           where: { roomId: room.id, seated: true }, select: { id: true, name: true, avatar: true },
@@ -56,7 +57,12 @@ export function execute(client: typeof db, code: string | null, secret: string, 
       if (creating || action === "room.join") {
         result = { code: room.code, memberId: device.memberId };
       } else if (!receipt) {
-        await control(tx, room, actor, command, presence);
+        if (action.startsWith("match.") || action === "room.ready" || action === "room.configure") {
+          changed = await play(tx, room, actor, command, registry);
+        } else {
+          if (action === "room.leave") await play(tx, room, actor, command, registry);
+          await control(tx, room, actor, command, presence);
+        }
       }
     }
     if (!receipt) {

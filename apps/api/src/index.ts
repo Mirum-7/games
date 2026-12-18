@@ -1,3 +1,5 @@
+import { GameError } from "@games/sdk/server";
+import { games, runDeadlines } from "./matches";
 import { Delivery } from "./snapshots";
 export type { RoomSnapshot } from "./snapshots";
 import { cron } from "@elysiajs/cron";
@@ -22,8 +24,8 @@ const errors: Record<number, string> = {
   422: "invalid_input", 429: "too_many_requests", 500: "internal_error",
 };
 
-export function createApp(client: typeof db, origin: string | undefined, password?: string, presence = new Presence()) {
-  const delivery = new Delivery(client);
+export function createApp(client: typeof db, origin: string | undefined, password?: string, presence = new Presence(), registry = games) {
+  const delivery = new Delivery(client, registry);
   const attempts = new Map<string, number>();
   let reset = 0;
   function limit(key: string, maximum: number) {
@@ -34,7 +36,7 @@ export function createApp(client: typeof db, origin: string | undefined, passwor
   return new Elysia({ serve: { maxRequestBodySize: 16384 } })
     .get("/api/health", () => ({ status: "ok" }))
     .onError(({ error, code, set }) => {
-      const status = error instanceof Denied ? error.status :
+      const status = (error instanceof Denied || error instanceof GameError) ? error.status :
         code === "VALIDATION" || code === "PARSE" ? 422 : code === "NOT_FOUND" ? 404 : 500;
       set.status = status;
       return { ok: false, error: {
@@ -63,7 +65,8 @@ export function createApp(client: typeof db, origin: string | undefined, passwor
     .post("/api/v1/rooms", ({ body, cookie }) =>
       execute(client, null, tokenOf(cookie["__Host-session"].value), body, presence, password), { body })
     .post("/api/v1/rooms/:code/actions", ({ params, body, cookie }) =>
-      execute(client, params.code, tokenOf(cookie["__Host-session"].value), body, presence, undefined, code => delivery.publish(code)), { body })
+      execute(client, params.code, tokenOf(cookie["__Host-session"].value), body, presence, undefined, code => delivery.publish(code), registry), { body })
+    .decorate("tickGames", () => runDeadlines(client, registry, code => delivery.publish(code)))
     .ws("/api/v1/rooms/:code/presence", {
       async open(ws) {
         try {
@@ -84,6 +87,12 @@ export const app = createApp(db, process.env.PUBLIC_ORIGIN, process.env.ROOM_CRE
 
 if (import.meta.main) {
   app.use(cron({
+    name: "gameDeadlines", pattern: "* * * * * *", protect: true,
+    async run() {
+      try { await app.decorator.tickGames(); }
+      catch { console.error("Game deadline scan failed"); }
+    },
+  })).use(cron({
     name: "expireRooms", pattern: "0 * * * *", protect: true,
     async run() {
       try { await cleanupRooms(db); }

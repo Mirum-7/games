@@ -41,3 +41,18 @@ Render elapsed time from a server timestamp. A countdown uses a server deadline.
 Subscribe at `/api/v1/rooms/{code}/presence`. The first `state.snapshot` establishes the view. A committed change triggers a fresh projection. The server also rechecks access and sends a snapshot every 15 seconds or rechecks earlier at expiry. A host transfer can produce an optional `host.changed` event after the snapshot. An HTTP `room.snapshot` action with an empty payload returns the same projection without advancing activity or revision.
 
 The web client treats `viewerId` as an opaque context key. A change resets local controls and pending intents. A command-level 403 clears the old view and prompts a new subscription because a single action can be forbidden while membership remains valid. A subscription denial (1008) or denied snapshot clears the view and stops retries. The room component is available for the lobby to mount in GAM-015.
+
+## Match commands
+
+Use the same room actions route and string-valued payload envelope. Take identifiers from the current snapshot. The server validates each command against the locked room.
+
+| Action | Payload |
+| --- | --- |
+| room.configure | hostEpoch, lobbyId, gameId and settings encoded as a JSON object string |
+| room.ready | lobbyId and ready as the string true or false |
+| match.start | hostEpoch and lobbyId |
+| match.act | matchId, roundId, name and input encoded as a JSON object string |
+| match.leave | matchId |
+| match.finish | hostEpoch, matchId and roundId when the module supports host completion |
+
+A participant leaving the entire room also includes matchId in room.leave. Changing settings and completing or cancelling a match rotate lobbyId and clear readiness. A snapshot can retain the latest completed result during the next lobby. Only a LIVE match accepts actions. An expired deadline blocks further game transitions until the server processes it.

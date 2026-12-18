@@ -31,4 +31,4 @@ prisma generate
 prisma migrate deploy
 prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
 docker exec -i "$container" psql -X -U postgres -v ON_ERROR_STOP=1 < prisma/tests/rosters.sql
-bun test ./src/pairing.integration.ts ./src/rooms.integration.ts
+bun test ./src/pairing.integration.ts ./src/rooms.integration.ts ./src/matches.integration.ts

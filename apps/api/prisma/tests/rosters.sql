@@ -1,6 +1,6 @@
 BEGIN;
 
-INSERT INTO "Room" (id, code) VALUES ('home', 'ABC123'), ('away', 'DEF456');
+INSERT INTO "Room" (id, code, "lobbyId") VALUES ('home', 'ABC123', 'first'), ('away', 'DEF456', 'second');
 INSERT INTO "Guest" (id) VALUES ('a'), ('b'), ('c'), ('d'), ('e');
 INSERT INTO "RoomMember" ("roomId", id, "identityId") VALUES
   ('home', 'a', 'a'), ('home', 'b', 'b'), ('home', 'c', 'c'),

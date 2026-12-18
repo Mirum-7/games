@@ -1,13 +1,12 @@
+import { games, gameView } from "./matches";
 import type { Room } from "../generated/prisma/client";
 import { access, db, Denied, hash, lockRoom, roomLifetime, type Tx } from "./store";
 
-export async function snapshot(tx: Tx, room: Room, actor: Awaited<ReturnType<typeof access>>) {
+export async function snapshot(tx: Tx, room: Room, actor: Awaited<ReturnType<typeof access>>, registry = games) {
   const { device, allowed } = actor;
-  const players = await tx.roomMember.findMany({
-    where: { roomId: room.id, seated: true, departed: false },
-    select: { id: true, name: true, avatar: true }, orderBy: { id: "asc" },
-  });
   const actions: string[] = [];
+  const game = await gameView(tx, room, actor, registry, actions);
+  const { players, match } = game;
   if (allowed("manage") && players.some(p => p.id !== device.memberId)) actions.push("host.transfer");
   if (allowed("pair")) actions.push("pairing.start", "pairing.status", "pairing.confirm");
   if (allowed("claim")) actions.push("host.claim");
@@ -20,9 +19,10 @@ export async function snapshot(tx: Tx, room: Room, actor: Awaited<ReturnType<typ
   }
   return {
     type: "state.snapshot" as const, roomId: room.id, revision: room.revision, serverTime,
-    viewerId: hash(JSON.stringify([room.id, device.sessionId, device.memberId, device.mode, device.member?.seated, room.hostEpoch])),
+    viewerId: hash(JSON.stringify([room.id, device.sessionId, device.memberId, device.mode, device.member?.seated, room.hostEpoch, game.lobbyId,
+      match?.id, match?.roundId, match?.status, actions.includes("match.leave")])),
     mode: device.mode, memberId: device.mode === "PLAYER" ? device.memberId : null,
-    players, hostId: room.hostId, hostEpoch: String(room.hostEpoch), actions,
+    ...game, hostId: room.hostId, hostEpoch: String(room.hostEpoch), actions,
   };
 }
 
@@ -33,7 +33,7 @@ type Socket = { readyState: number; send(data: string): number; close(code: numb
 export class Delivery {
   private readonly subscribers = new Map<Socket, { code: string; refresh(): void; stop(): void }>();
 
-  constructor(private readonly client: typeof db) {}
+  constructor(private readonly client: typeof db, private readonly registry = games) {}
 
   publish(code: string) {
     for (const sub of this.subscribers.values()) if (sub.code === code) sub.refresh();
@@ -59,7 +59,7 @@ export class Delivery {
           const room = await lockRoom(tx, code);
           if (room.id !== roomId) throw new Denied();
           const actor = await access(tx, room, sessionId);
-          const view = await snapshot(tx, room, actor);
+          const view = await snapshot(tx, room, actor, this.registry);
           if (!this.subscribers.has(socket) || socket.readyState !== 1) return;
           // Serialize delivery with room changes and session revocation.
           if (socket.send(JSON.stringify(view)) <= 0) throw new Error("Slow consumer");

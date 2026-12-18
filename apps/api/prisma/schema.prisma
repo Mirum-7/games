@@ -17,6 +17,7 @@ model Guest {
 model Room {
   id             String       @id @default(uuid())
   code           String       @unique @db.VarChar(6)
+  lobbyId        String       @default(uuid())
   selectedGameId String?
   settings       Json?        @db.JsonB
   revision       Int          @default(0)
@@ -44,6 +45,9 @@ model RoomMember {
   seated     Boolean       @default(false)
   name       String        @default("")
   avatar     String        @default(dbgenerated("(gen_random_uuid())::text"))
+  ready      Boolean       @default(false)
+  initial    Float?
+  score      Float?
   departed   Boolean       @default(false)
   matches    MatchPlayer[]
 
@@ -65,11 +69,15 @@ model Match {
   settings     Json          @db.JsonB
   state        Json          @db.JsonB
   stateVersion Int
+  release      String?
+  roundId      String?
+  deadline     DateTime?     @db.Timestamptz(3)
   startedAt    DateTime      @default(now()) @db.Timestamptz(3)
   endedAt      DateTime?     @db.Timestamptz(3)
   room         Room          @relation(fields: [roomId], references: [id], onDelete: Cascade)
   players      MatchPlayer[]
 
+  @@index([deadline])
   // The migration also limits each room to one LIVE match.
   @@unique([roomId, id])
 }
@@ -78,6 +86,9 @@ model MatchPlayer {
   roomId   String
   matchId  String
   memberId String
+  points   Float?
+  place    Int?
+  durationMs Int?
   leftAt   DateTime?  @db.Timestamptz(3)
   match    Match      @relation(fields: [roomId, matchId], references: [roomId, id], onDelete: Cascade)
   // The SQL migration defers this FK so room deletion can cascade through both parents.

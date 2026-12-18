@@ -3,6 +3,7 @@ import type { RoomSnapshot } from "@games/api";
 import { createRoomClient } from "./client";
 
 const snapshot: RoomSnapshot = {
+  lobbyId: "lobby", scores: {}, ready: [], match: null, selectedGameId: null, settings: null, catalog: [],
   type: "state.snapshot", revision: 3, roomId: "room", viewerId: "first", memberId: "one",
   mode: "PLAYER", players: [], hostId: "one", hostEpoch: "1", actions: ["room.leave"], serverTime: 1,
 };
@@ -110,5 +111,27 @@ test("a snapshot denial clears the stale screen during reconnect", async () => {
     result.resolve({ status: 403 });
     await Bun.sleep(0);
     expect(c.state()).toEqual({ status: "denied" });
+  } finally { c.stop(); }
+});
+
+test("reconnecting in a new round drops pending drafts and stale retry callbacks", async () => {
+  const submitted: string[] = [];
+  const c = setup(async (_, command) => {
+    if (command.action === "room.snapshot") return { status: 200 };
+    submitted.push(command.payload.input);
+    throw new Error("Offline");
+  });
+  const first = { ...snapshot, actions: ["match.act"], match: { id: "m", roundId: "1" } };
+  const draft = { matchId: "m", roundId: "1", name: "fixture.advance", input: "{}" };
+  try {
+    c.receive(first);
+    await c.send("first", "match.act", draft);
+    const retry = c.state().retry!;
+    c.browser.dispatchEvent(new Event("online"));
+    c.receive({ ...first, viewerId: "next", revision: 4, match: { id: "m", roundId: "2" } });
+    retry();
+    await c.send("first", "match.act", draft);
+    expect(submitted).toEqual(["{}"]);
+    expect(c.state().retry).toBeUndefined();
   } finally { c.stop(); }
 });
