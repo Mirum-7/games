@@ -1,0 +1,31 @@
+# Local sessions and editor state
+.superpowers/
+.codex/*
+!.codex/config.toml
+backlog/.locks/
+.DS_Store
+.idea/
+*.log
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+
+# Dependencies, builds, and test output
+node_modules/
+.next/
+dist/
+out/
+*.tsbuildinfo
+storybook-static/
+coverage/
+playwright-report/
+test-results/
+
+# Local service data and backups
+/pgdata/
+/backups/
