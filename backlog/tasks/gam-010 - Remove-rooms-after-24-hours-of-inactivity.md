@@ -1,10 +1,10 @@
 ---
 id: GAM-010
 title: Remove rooms after 24 hours of inactivity
-status: Backlog
+status: In Progress
 assignee: []
 created_date: '2026-12-18T12:56:29Z'
-updated_date: '2026-12-18T13:40:55Z'
+updated_date: '2026-12-18T14:57:02Z'
 labels:
   - backend
 milestone: m-2

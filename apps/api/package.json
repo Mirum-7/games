@@ -10,11 +10,12 @@
     "build": "prisma generate && bun build src/index.ts --target=bun --outdir=dist"
   },
   "dependencies": {
+    "@elysiajs/cron": "1.4.2",
+    "@games/permissions": "workspace:*",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "elysia": "1.4.32",
-    "pg": "8.23.1",
-    "@games/permissions": "workspace:*"
+    "pg": "8.23.1"
   },
   "devDependencies": {
     "prisma": "7.10.1"

@@ -1,5 +1,6 @@
+import { cron } from "@elysiajs/cron";
 import { Elysia, t } from "elysia";
-import { hash, db, Denied, newSession } from "./store";
+import { cleanupRooms, hash, db, Denied, newSession } from "./store";
 import { execute } from "./commands";
 import { Presence } from "./presence";
 
@@ -79,5 +80,11 @@ export function createApp(client: typeof db, origin: string | undefined, passwor
 export const app = createApp(db, process.env.PUBLIC_ORIGIN, process.env.ROOM_CREATION_PASSWORD);
 
 if (import.meta.main) {
-  app.listen(Number(process.env.PORT ?? 3001));
+  app.use(cron({
+    name: "expireRooms", pattern: "0 * * * *", protect: true,
+    async run() {
+      try { await cleanupRooms(db); }
+      catch { console.error("Room cleanup failed"); }
+    },
+  })).listen(Number(process.env.PORT ?? 3001));
 }

@@ -1,7 +1,7 @@
 import { Presence } from "./presence";
 import { expect, test } from "bun:test";
 import { createApp } from "./index";
-import { db } from "./store";
+import { cleanupRooms, db, roomLifetime } from "./store";
 
 const origin = "https://games.test";
 
@@ -217,4 +217,34 @@ test("revoking both connected controllers gives them one shared grace period", a
   expect((await claim()).status).toBe(409);
   now += 180000;
   await success(await claim());
+});
+
+test("only changes extend room lifetime and cleanup preserves active rooms and sessions", async () => {
+  const app = createApp(db, origin);
+  const host = await device(app);
+  const guest = await device(app);
+  const { code } = await success(await host.create("PLAYER"));
+  const where = { code };
+  const lastActivityAt = new Date(Date.now() - 23 * 3600000);
+  const room = await db.room.update({ where, data: { lastActivityAt } });
+  await success(await host.act(code, "room.info", {}));
+  await success(await host.join(code, "Host"));
+  expect((await guest.act(code, "room.info", {})).status).toBe(403);
+  const presence = new Presence();
+  const socket = { readyState: 1 };
+  await presence.connect(db, code, host.cookie.split("=")[1], socket);
+  presence.disconnect(socket);
+  expect((await db.room.findUniqueOrThrow({ where })).lastActivityAt).toEqual(lastActivityAt);
+  await success(await guest.join(code, "Guest"));
+  await cleanupRooms(db, lastActivityAt);
+  expect((await db.room.findUniqueOrThrow({ where })).lastActivityAt > lastActivityAt).toBe(true);
+  await db.room.update({ where, data: { lastActivityAt: new Date(Date.now() - roomLifetime) } });
+  expect((await host.act(code, "room.info", {})).status).toBe(410);
+  expect((await guest.join(code, "Guest")).status).toBe(410);
+  await expect(presence.connect(db, code, host.cookie.split("=")[1], socket)).rejects.toMatchObject({ status: 410 });
+  await cleanupRooms(db);
+  expect(await db.room.findUnique({ where })).toBeNull();
+  expect(await db.roomDevice.count({ where: { roomId: room.id } })).toBe(0);
+  expect((await cleanupRooms(db)).count).toBe(0);
+  await success(await host.create("PLAYER"));
 });

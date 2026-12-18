@@ -37,7 +37,7 @@ export async function authenticate(tx: Tx, token: string) {
 export async function lockRoom(tx: Tx, code: string) {
   const [room] = await tx.$queryRaw<Room[]>`SELECT * FROM "Room" WHERE code = ${code} FOR UPDATE`;
   if (!room || room.closed) throw new Denied();
-  if (room.lastActivityAt.getTime() <= Date.now() - 86400000) throw new Denied(410);
+  if (room.lastActivityAt.getTime() <= Date.now() - roomLifetime) throw new Denied(410);
   return room;
 }
 
@@ -57,4 +57,11 @@ export async function access(tx: Tx, room: Room, sessionId: string) {
     participant: false, eligible: false,
   };
   return { device, allowed: (action: string) => can(actor, action) };
+}
+
+export const roomLifetime = 24 * 60 * 60 * 1000;
+
+export function cleanupRooms(client: typeof db, cutoff = new Date(Date.now() - roomLifetime)) {
+  // PostgreSQL rechecks this predicate after waiting for a concurrent room writer.
+  return client.room.deleteMany({ where: { lastActivityAt: { lte: cutoff } } });
 }
