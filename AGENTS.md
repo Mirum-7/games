@@ -29,6 +29,12 @@ Players talk around the same table or over an external voice call. Both scenario
 - At the end of every milestone, assign a separate, independent agent specifically to look for overengineering across the milestone. Ask which abstractions, dependencies, code paths or tests could be removed or simplified while preserving agreed behavior. Record the outcome, including when no changes are warranted. The review is mandatory. Refactor only when the benefit is clear.
 - If an independent reviewer is unavailable, report the gap and keep the required review pending.
 
+# Cleanup
+
+- Track the processes, ports, temporary files and local changes you create. Before finishing, including after failure or cancellation, stop your background jobs, servers and test browsers, remove your disposable artifacts and restore temporary settings. Subagents clean up their own work. The primary agent verifies cleanup across the task.
+- Preserve deliverables, shared caches, existing services and other contributors' work. Verify ownership before stopping a process or deleting a file. Never use broad process kills or repository-wide cleanup commands.
+- Check the working tree and any ports you opened. If the user needs a live preview, leave only the requested service running, report how to stop it and shut it down when the review ends. Report any cleanup you could not safely complete.
+
 # Git workflow
 
 - Inspect the working tree and preserve changes made by others. Work on a short-lived task branch based on main, named `<type>/GAM-<id>-<short-description>`. Keep related work on the same branch.
