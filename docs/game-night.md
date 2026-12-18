@@ -30,4 +30,6 @@ Show the match results first. Animate the gains and rank changes on player devic
 
 **Proposed defaults** — Keep fractional awards through aggregation and round only for display. Compare underlying scores for ranking. Equal totals share a rank, including first place.
 
-**Replay proposal for review** — Playing again from the finale returns the group to the same lobby with its standings intact. Start a new room for a fresh scoreboard. This keeps one scoreboard per room and avoids silently clearing saved results.
+## Playing again
+
+Playing again from the finale returns the group to the same lobby with the same room code and standings. Returning to the lobby awards no additional points. Create a new room to start everyone at zero.

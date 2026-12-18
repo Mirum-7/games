@@ -12,6 +12,8 @@ The entire flow works over the internet with separate devices, including a group
 
 Ship one complete game through the same public SDK that a second game would use. Prove extensibility with a small test fixture. Keep the approved multi-game catalog layout and show the games the deployment actually provides. The additional titles in the prototype illustrate scale.
 
+Each room supports [up to 12 players](../../architecture/rooms.md#room-capacity). The optional display takes no seat. [Playing again after the finale](../../game-night.md#playing-again) keeps the room and its standings. A new room starts a fresh scoreboard.
+
 Defer the survival game, public room directory, persistent groups, accounts, customization, voting on the next game, local network discovery and loading plugins at runtime. Use the existing voice conversation for discussion. Reconnection restores the current screen without a catch-up feed.
 
 ## System shape
@@ -61,4 +63,4 @@ The room service owns transactions and calls the game runtime inside them. Only 
 
 Choose code layout, precise TypeScript signatures, schema names, endpoint spelling, retry intervals and component internals within the approved boundaries. Verify compatible versions when the workspace is created. Follow [project rules](../../../AGENTS.md) for new dependencies and changes to architecture or UX.
 
-The [room guide](../../architecture/rooms.md) proposes defaults for readiness, host recovery and room capacity. The [standings guide](../../game-night.md) describes suggested tie handling, rounding and replay after the finale. Review these defaults before implementing the affected behavior. No feature in a prototype, test fixture or draft automatically enters the release.
+The [room guide](../../architecture/rooms.md) proposes defaults for readiness and host recovery. The [standings guide](../../game-night.md) describes suggested tie handling and rounding. Review these defaults before implementing the affected behavior. No feature in a prototype, test fixture or draft automatically enters the release.

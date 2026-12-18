@@ -4,7 +4,7 @@ title: Build the lobby and waiting room
 status: Backlog
 assignee: []
 created_date: '2026-12-18T12:56:29Z'
-updated_date: '2026-12-18T13:40:55Z'
+updated_date: '2026-12-18T13:58:38Z'
 labels:
   - frontend
 milestone: m-4
@@ -25,6 +25,7 @@ The host chooses a game. Other participants can read the rules and mark themselv
 - [ ] #1 Players joining mid-match see the public view and can play the next match without rejoining.
 - [ ] #2 Each participant automatically receives a colorful words-game-style avatar that stays the same throughout the evening without manual setup.
 - [ ] #3 Alongside the QR code and room code, the host can copy an invitation link. The link grants no host privileges.
+- [ ] #4 Explain when the room is full to a new player, including a display-only host trying to take a player seat.
 <!-- AC:END -->
 
 ## Implementation Notes

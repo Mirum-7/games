@@ -23,7 +23,11 @@ A room lasts for one evening and has one host. It can contain many completed mat
 
 **Proposed defaults** — Require readiness from all seated players, including a playing host. Clear readiness on a game or material settings change and on return to the lobby. A display-only host never counts toward the minimum.
 
-**Capacity proposal for review** — For the first release, cap player membership at 12 including those in the waiting room. Let existing members reconnect at capacity and keep display-only access separate. If a display host wants to play, check seat availability before joining as a player. Show a room-full message to additional players. Game-specific player limits still apply at start.
+## Room capacity
+
+The MVP allows **12 players per room**, including waiting players and a host who plays. Count each player once across linked devices. A disconnected player keeps their seat and can reconnect even when the room is full. A shared display uses no seat.
+
+Check and reserve the last seat atomically, including when a display-only host joins as a player. If the room is full, reject new player admissions and show a room-full message. Game-specific player limits still apply at match start.
 
 ## Authorization and host recovery
 
