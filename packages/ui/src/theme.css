@@ -7,6 +7,7 @@
   --paper: #fffdf6;
   --action: #ffcf50;
   --mint: #80e1bd;
+  --focus: #146450;
   --edge: 2px solid var(--ink);
   --lift: 4px 5px 0 var(--ink);
   color: var(--ink);
@@ -16,8 +17,17 @@
 }
 
 .igroteka :focus-visible {
-  outline: 3px solid #5533c1;
-  outline-offset: 5px;
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+/* Text fields can match :focus-visible even after a tap. Keep their feedback inside. */
+@media (forced-colors: none) {
+  .igroteka .igroteka-field:focus {
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--focus);
+    background-color: #effbf6;
+  }
 }
 
 .igroteka-checkbox {

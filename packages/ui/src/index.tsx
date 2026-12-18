@@ -35,7 +35,7 @@ export function Field({ label, error, className, ...props }: ComponentProps<"inp
   return <label className="grid gap-2 font-extrabold">
     {label}
     <input {...props} aria-invalid={!!error}
-      className={twMerge(clsx("min-h-12 min-w-0 rounded-xl border-2 bg-white px-3", error && "border-red-800"), className)} />
+      className={twMerge(clsx("igroteka-field min-h-12 min-w-0 rounded-xl border-2 bg-white px-3", error && "border-red-800"), className)} />
     {error && <span role="alert" className="text-red-800">{error}</span>}
   </label>;
 }
